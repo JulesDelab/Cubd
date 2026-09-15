@@ -36,6 +36,8 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
+    "test": "node --require ./scripts/register-typescript.cjs --test tests/*.test.cjs",
+    "typecheck": "tsc --noEmit",
     "start": "expo start",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo start --android",

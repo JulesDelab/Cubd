@@ -1,0 +1,877 @@
+# Car Review App — V1 Development Gates
+
+The gates below are the implementation roadmap for V1.
+
+Each gate should be completed and tested before moving to the next one.
+
+---
+
+# Gate 1 — Product Definition
+
+**Where:** Planning / documentation
+
+### Goal
+
+Lock down the V1 experience before development begins.
+
+### V1 core purpose
+
+> Log cars I’ve driven, rate the driving experience, and keep a personal history of them.
+
+### What is a drive?
+
+A drive represents the user's **overall feeling with a car model**.
+
+It is not intended to be detailed telemetry or a specific driving-session tracker.
+
+The same car can be logged again if the user's experience changes or they want to record another experience.
+
+### A V1 drive contains
+
+- Car
+- Date driven
+- Six category ratings
+- Written review
+- One photo
+- Ownership/usage status
+- Derived RPM
+
+### Rating categories
+
+Every car uses the same six categories:
+
+- Handling
+- Power
+- Sound
+- Comfort
+- Looks
+- Fuel economy
+
+### RPM
+
+RPM is the derived overall experience score.
+
+The user never manually enters an overall score.
+
+The six ratings are averaged equally and converted to the 0–10,000 RPM scale.
+
+```text
+0 ───────────────────────── 10,000 RPM
+                         ↑
+                    9,000 redline
+```
+
+### Car identity
+
+A car is represented as:
+
+```text
+Manufacturer
+    ↓
+Model
+    ↓
+Generation / Year
+    ↓
+Trim
+```
+
+Example:
+
+```text
+BMW
+ └── M3
+      └── 2024
+           └── Competition
+```
+
+Notes can be added later to differentiate modifications/tuning.
+
+### Car database
+
+- Admins create car entries.
+- Users can suggest cars that are missing.
+
+### Profile
+
+V1 profiles are public.
+
+A profile contains:
+
+- Cars driven
+- Favorite daily car
+- Favorite fun car
+- Average RPM
+- Recent drives
+
+### Privacy
+
+The following are public in V1:
+
+- Profile
+- Reviews
+- Ratings
+- Dates
+
+### Social
+
+Social/community features are **not part of V1**.
+
+Move to V2:
+
+- Follow users
+- Likes
+- Comments
+- Activity feed
+- Public social interactions
+- Friends
+
+### Platform
+
+V1 targets:
+
+- Android
+- iOS
+
+Using:
+
+```text
+React Native
+Expo
+TypeScript
+```
+
+### Backend
+
+The initial architecture is:
+
+```text
+React Native / Expo
+        ↓
+     Supabase
+        ↓
+PostgreSQL + Auth + Storage
+```
+
+No custom FastAPI backend is required for V1.
+
+### Offline
+
+Offline drive logging is **not required for the V1 critical path**.
+
+It may be considered for V2 if implementation is not too difficult.
+
+### Gate passes when
+
+The V1 feature set is fixed and the core experience is clearly defined.
+
+Anything outside the core loop is explicitly postponed.
+
+---
+
+# Gate 2 — Database Design
+
+**Where:** Supabase Dashboard → SQL Editor
+
+### Initial structure
+
+```text
+auth.users
+    │
+    └── profiles
+
+manufacturers
+    │
+    └── cars
+          │
+          └── drives
+```
+
+Likely initial application tables:
+
+```text
+profiles
+manufacturers
+cars
+drives
+```
+
+### Car structure
+
+The V1 car hierarchy is:
+
+```text
+Manufacturer
+    ↓
+Model
+    ↓
+Generation / Year
+    ↓
+Trim
+```
+
+A car entry represents a stock model/year/trim.
+
+Users may add notes to differentiate tuning or modifications.
+
+### Drive structure
+
+A drive should contain:
+
+```text
+drives
+--------------------------------
+id
+user_id
+car_id
+date_driven
+
+handling
+power
+sound
+comfort
+looks
+fuel_economy
+
+review
+photo
+ownership_status
+
+created_at
+```
+
+RPM is derived from the six category ratings.
+
+Whether the calculated RPM is stored or calculated when queried should be decided during implementation.
+
+### IDs
+
+Use UUID primary keys:
+
+```sql
+id uuid primary key default gen_random_uuid()
+```
+
+The user's ID comes from Supabase Auth.
+
+### Car suggestions
+
+Users need a way to suggest missing cars.
+
+The exact implementation can be decided during database/UI development.
+
+Possible structure:
+
+```text
+car_suggestions
+----------------
+id
+user_id
+suggestion
+created_at
+status
+```
+
+This should only be added if needed for the simplest V1 implementation.
+
+### Gate passes when
+
+You can create:
+
+> User → Manufacturer → Model/Year/Trim → Drive
+
+and all relationships work correctly.
+
+A drive can contain the complete V1 review information.
+
+---
+
+# Gate 3 — Security / RLS
+
+**Where:** Supabase Dashboard → Database → Policies  
+or SQL Editor
+
+RLS must be enabled.
+
+### Intended V1 visibility
+
+Profiles are public.
+
+Reviews, ratings, and dates are public.
+
+### Intended rules
+
+```text
+profiles
+    Public → read
+
+cars
+    Public → read
+
+drives
+    Public → read
+
+drives
+    Authenticated user → create own drive
+
+drives
+    User → update own drive
+
+drives
+    User → delete own drive
+```
+
+Ownership checks should use:
+
+```sql
+auth.uid() = user_id
+```
+
+### Important
+
+Public visibility does not mean users can modify other users' content.
+
+A user can only create, update, or delete their own drives.
+
+### Gate passes when
+
+Two test accounts exist and:
+
+> User A can see User B's public profile/reviews but cannot modify or delete User B's drive.
+
+---
+
+# Gate 4 — Mobile Application Skeleton
+
+**Where:** Computer → VS Code / terminal
+
+### Stack
+
+```text
+React Native
+Expo
+TypeScript
+```
+
+### Initial screens
+
+```text
+Login
+Home
+Search
+Car
+Log Drive
+Profile
+```
+
+Initially use fake data.
+
+### Gate passes when
+
+The complete V1 flow can be navigated on Android and iOS using fake data.
+
+---
+
+# Gate 5 — Supabase Connection
+
+**Where:** React Native code
+
+Install and configure:
+
+```text
+@supabase/supabase-js
+```
+
+Architecture:
+
+```text
+React Native
+      ↓
+supabase-js
+      ↓
+Supabase Data API
+      ↓
+PostgreSQL
+```
+
+No custom FastAPI backend is required.
+
+### Gate passes when
+
+The app can:
+
+- Read manufacturers/cars from Supabase
+- Create a drive
+- Read the drive back
+- Read profile/history information
+
+---
+
+# Gate 6 — Authentication
+
+**Where:** Supabase + React Native
+
+### Supabase
+
+Use Supabase Auth.
+
+### React Native
+
+Build:
+
+```text
+Sign up
+Login
+Logout
+Session handling
+```
+
+For V1:
+
+> Email/password is sufficient.
+
+The authenticated user ID is:
+
+```text
+auth.users.id
+```
+
+and becomes:
+
+```text
+drives.user_id
+```
+
+### Gate passes when
+
+A user can:
+
+> Create account → log in → close the app → reopen → remain logged in → create a drive associated with their account.
+
+---
+
+# Gate 7 — Car Database + Search
+
+**Where:** Supabase + React Native
+
+### Supabase
+
+Create the V1 car hierarchy:
+
+```text
+Manufacturer
+    ↓
+Model
+    ↓
+Generation / Year
+    ↓
+Trim
+```
+
+Example:
+
+```text
+BMW
+ └── M3
+      └── 2024
+           └── Competition
+```
+
+### Car creation
+
+For V1:
+
+- Admins create official car entries.
+- Users can suggest missing cars.
+
+### React Native
+
+Build the search interface.
+
+Example:
+
+```text
+[ Search cars... ]
+
+BMW M3
+BMW M4
+BMW 330i
+```
+
+The user should be able to identify the correct model/year/trim quickly.
+
+### Gate passes when
+
+A user can quickly search for and select the exact car they drove.
+
+---
+
+# Gate 8 — Drive Logging + Rating + RPM
+
+**Where:** React Native for the user experience and RPM calculation  
+**Where:** Supabase for storing the drive
+
+### Rating interface
+
+The user rates:
+
+```text
+Handling
+Power
+Sound
+Comfort
+Looks
+Fuel economy
+```
+
+The user does **not** enter an overall score.
+
+### RPM calculation
+
+All six categories have equal weighting:
+
+```text
+Handling      1/6
+Power         1/6
+Sound         1/6
+Comfort       1/6
+Looks         1/6
+Fuel economy  1/6
+```
+
+Conceptually:
+
+```text
+Average =
+(Handling + Power + Sound + Comfort + Looks + Fuel Economy) / 6
+```
+
+The result is mapped to:
+
+```text
+0–10,000 RPM
+```
+
+with:
+
+```text
+9,000 RPM = redline
+10,000 RPM = maximum display
+```
+
+The user does not manually enter RPM.
+
+### Example
+
+```text
+Handling      8
+Power         9
+Sound         10
+Comfort       7
+Looks         9
+Fuel economy  6
+```
+
+The average produces the RPM score.
+
+### Gate passes when
+
+A user can:
+
+> Select car → rate six categories → see derived RPM → write review → add photo → select ownership/usage status → save drive.
+
+---
+
+# Gate 9 — Car Page
+
+**Where:** React Native + Supabase
+
+The car page should show useful information about experiences recorded with that car.
+
+Example:
+
+```text
+BMW M3
+
+8,400 RPM
+
+Recent experiences
+
+User A
+8,900 RPM
+review...
+
+User B
+7,800 RPM
+review...
+```
+
+Because V1 reviews and ratings are public, users can view other users' experiences.
+
+Social interactions are not included yet.
+
+### Gate passes when
+
+Opening a car shows useful public information about the experiences people have recorded with it.
+
+---
+
+# Gate 10 — User Profile
+
+**Where:** React Native + Supabase
+
+V1 profiles are public.
+
+### Profile information
+
+```text
+User
+
+Cars driven: 24
+Average RPM: 8,100
+
+Favorite daily:
+BMW M3
+
+Favorite fun:
+Toyota GR86
+
+Recent drives
+BMW M3
+GT86
+911
+```
+
+The exact visual layout can be designed during implementation.
+
+### Gate passes when
+
+A user's profile automatically reflects their driving history and displays their two favorite cars.
+
+---
+
+# Gate 11 — Photos
+
+**Where:** React Native + Supabase Storage
+
+Photos are part of V1.
+
+### V1 decision
+
+The intended V1 model is:
+
+> 1 photo per review, square, public.
+
+### Flow
+
+```text
+Camera / Gallery
+      ↓
+React Native
+      ↓
+Supabase Storage
+      ↓
+Photo reference
+      ↓
+Drive
+```
+
+Do not store the actual image binary inside PostgreSQL.
+
+Implementation details such as compression and cropping can be decided during development.
+
+### Gate passes when
+
+A user can attach one photo to a drive, save it, and see the public photo afterward.
+
+---
+
+# Gate 12 — Offline Behavior
+
+**Where:** React Native
+
+Offline support is **not part of the V1 critical path**.
+
+The desired future behavior is:
+
+```text
+No internet
+    ↓
+User logs drive
+    ↓
+App stores locally
+    ↓
+Connection returns
+    ↓
+Sync to Supabase
+```
+
+However, this should only be implemented in V1 if it is simple enough that it does not delay the core product.
+
+Otherwise:
+
+> V1 requires an internet connection.
+
+Offline support can be revisited in V2.
+
+### Gate passes when
+
+The team makes the final implementation decision:
+
+> Implement simple offline support now
+
+or:
+
+> Defer offline support to V2.
+
+---
+
+# Gate 13 — Polish the Core Loop
+
+**Where:** React Native
+
+Focus almost entirely on the primary experience:
+
+```text
+Open app
+    ↓
+Search car
+    ↓
+Select car
+    ↓
+Log drive
+    ↓
+Rate six categories
+    ↓
+RPM animation/result
+    ↓
+Write review
+    ↓
+Add photo
+    ↓
+Save
+    ↓
+View history/profile
+```
+
+The RPM/tachometer should be a distinctive part of the experience.
+
+The user should understand what RPM represents:
+
+> RPM is the overall experience score derived from the six category ratings.
+
+### Gate passes when
+
+A new user can complete the core flow without needing an explanation.
+
+---
+
+# Gate 14 — Real-World Beta
+
+**Where:** Physical phones + real users
+
+Give the app to a small group.
+
+Observe:
+
+- What cars people search for
+- Whether the six categories make sense
+- Whether the RPM system feels intuitive
+- Whether people understand what a drive represents
+- Whether people want to review the same car more than once
+- What information people actually enter
+- Whether one photo is enough
+- Whether public reviews feel appropriate
+- Whether users want social features
+- Whether users want offline support
+
+### Gate passes when
+
+People understand the product and naturally want to:
+
+> Search for another car → log it → rate it → review it.
+
+---
+
+# Gate 15 — Decide V2
+
+Only after V1 is being used should the next major feature set be decided.
+
+Potential V2 areas include:
+
+```text
+Social
+Lists
+Favorites expansion
+Offline support
+Advanced RPM
+Recommendations
+AI
+Advanced car specifications
+Driving sessions
+Automatic driving detection
+Ownership
+Events
+```
+
+The actual V2 scope should be based on real user behavior rather than assumptions.
+
+At this point, decide whether Supabase remains sufficient or whether custom backend logic is justified.
+
+Potential future architecture:
+
+```text
+React Native
+      │
+      ├── Supabase
+      │     ├── Auth
+      │     ├── PostgreSQL
+      │     └── Storage
+      │
+      └── FastAPI
+             ├── AI
+             ├── recommendations
+             ├── external APIs
+             └── complex business logic
+```
+
+---
+
+# The V1 Critical Path
+
+The most important path is:
+
+```text
+Product definition
+        ↓
+Database
+        ↓
+RLS
+        ↓
+Expo app
+        ↓
+Supabase connection
+        ↓
+Authentication
+        ↓
+Car database
+        ↓
+Car search
+        ↓
+Rating system
+        ↓
+RPM
+        ↓
+Drive/review
+        ↓
+Profile/history
+        ↓
+Photos
+        ↓
+Beta
+```
+
+The **first real milestone** is:
+
+> **Create account → search for a car → select the correct model/year/trim → rate Handling/Power/Sound/Comfort/Looks/Fuel Economy → calculate RPM → write review → add one photo → save it → see the drive on the public car page and the user's profile.**
+
+Everything else is secondary until this works.

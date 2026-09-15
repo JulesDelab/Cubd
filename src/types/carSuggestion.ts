@@ -1,3 +1,6 @@
+export const SUGGESTION_STATUSES = ["pending", "approved", "rejected"] as const;
+export type SuggestionStatus = (typeof SUGGESTION_STATUSES)[number];
+
 export type CarSuggestion = {
   id: string;
   userId: string;
@@ -8,7 +11,7 @@ export type CarSuggestion = {
   trim: string | null;
   notes: string | null;
 
-  status: string;
+  status: SuggestionStatus;
 
   createdAt: string;
 };

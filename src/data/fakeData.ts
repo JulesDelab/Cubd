@@ -2,14 +2,7 @@
 
 import type { Tables } from "../types/database";
 
-export type FakeCar = Tables<"cars"> & {
-  manufacturer: Tables<"manufacturers">;
-};
-
-export type FakeDrive = Tables<"drives"> & {
-  car: FakeCar;
-  rpm: number;
-};
+import { mapCar, mapDrive, mapProfile, type CarRow, type DriveRow } from "../lib/adapters";
 
 export const fakeManufacturers: Tables<"manufacturers">[] = [
   {
@@ -38,7 +31,7 @@ export const fakeManufacturers: Tables<"manufacturers">[] = [
   },
 ];
 
-export const fakeCars: FakeCar[] = [
+export const fakeCarRows: CarRow[] = [
   {
     id: "car-bmw-m3-2024",
     manufacturer_id: "manufacturer-bmw",
@@ -85,7 +78,7 @@ export const fakeCars: FakeCar[] = [
   },
 ];
 
-export const fakeDrives: FakeDrive[] = [
+export const fakeDriveRows: DriveRow[] = [
   {
     id: "drive-001",
     user_id: "fake-user",
@@ -103,8 +96,7 @@ export const fakeDrives: FakeDrive[] = [
     photo_path: null,
     created_at: "2026-09-10T20:00:00Z",
     updated_at: "2026-09-10T20:00:00Z",
-    car: fakeCars[0],
-    rpm: 8167,
+    car: fakeCarRows[0],
   },
   {
     id: "drive-002",
@@ -123,8 +115,7 @@ export const fakeDrives: FakeDrive[] = [
     photo_path: null,
     created_at: "2026-09-05T20:00:00Z",
     updated_at: "2026-09-05T20:00:00Z",
-    car: fakeCars[1],
-    rpm: 8167,
+    car: fakeCarRows[1],
   },
   {
     id: "drive-003",
@@ -143,12 +134,11 @@ export const fakeDrives: FakeDrive[] = [
     photo_path: null,
     created_at: "2026-08-28T20:00:00Z",
     updated_at: "2026-08-28T20:00:00Z",
-    car: fakeCars[2],
-    rpm: 9000,
+    car: fakeCarRows[2],
   },
 ];
 
-export const fakeProfile: Tables<"profiles"> = {
+export const fakeProfileRow: Tables<"profiles"> = {
   user_id: "fake-user",
   username: "driver",
   display_name: "Driver",
@@ -159,4 +149,7 @@ export const fakeProfile: Tables<"profiles"> = {
   updated_at: "2026-09-10T20:00:00Z",
 };
 
-export const fakeSearchResults = fakeCars;
+export const fakeCars = fakeCarRows.map(mapCar);
+export const fakeDrives = fakeDriveRows.map(mapDrive);
+export const fakeProfile = mapProfile(fakeProfileRow);
+export const fakeProfiles = [fakeProfile];

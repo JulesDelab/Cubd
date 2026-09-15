@@ -1,10 +1,14 @@
+import { router } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { summarizeProfile, resolveFavorite } from "../lib/profile";
+import { MAX_RPM, REDLINE_RPM } from "../lib/rpm";
+import { blurBeforeNavigation, useScreenFocus } from "../hooks/use-screen-focus";
 // app/index.tsx
 
 import { useMemo, useState } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 import {
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -18,13 +22,9 @@ import {
   fakeProfile,
 } from "../data/fakeData";
 
-import {
-  formatDate,
-  getAverageRPM
-} from "../lib/utils";
+import { formatDate } from "../lib/utils";
 
-// Martini Racing livery — the palette that rode on the Lancia 037 and
-// Delta S4 through Group B's forests and stages.
+// Martini Racing livery
 const MARTINI = {
   navy: "#0A1F44",
   navyDeep: "#050B15",
@@ -44,8 +44,6 @@ const RING_RED_OFFSET = (RING_NAVY - RING_RED) / 2;
 const RING_AZURE_OFFSET = (RING_NAVY - RING_AZURE) / 2;
 const FACE_OFFSET = (RING_NAVY - GAUGE_SIZE) / 2;
 
-const MAX_RPM = 10000;
-const REDLINE_RPM = 9000;
 const START_ANGLE = -130;
 const END_ANGLE = 130;
 const SWEEP = END_ANGLE - START_ANGLE;
@@ -76,12 +74,21 @@ function MartiniStripe({ style, vertical = false }: MartiniStripeProps) {
 }
 
 export default function HomePage() {
+  const screenFocus = useScreenFocus();
   const [search, setSearch] = useState("");
 
-  const averageRPM = useMemo(
-    () => getAverageRPM(fakeDrives.map((drive) => drive.rpm)),
+  const summary = useMemo(
+    () => summarizeProfile(fakeProfile.userId, fakeDrives),
     [],
   );
+
+  const averageRPM = summary.averageRPM ?? 0;
+  const daily = resolveFavorite(fakeProfile.favoriteDailyId, fakeCars);
+  const fun = resolveFavorite(fakeProfile.favoriteFunId, fakeCars);
+  const openProfile = () => {
+    blurBeforeNavigation();
+    router.push({ pathname: "/profile/[userId]", params: { userId: fakeProfile.userId } });
+  };
 
   const isRedline = averageRPM >= REDLINE_RPM;
   const needleAngle =
@@ -94,7 +101,7 @@ export default function HomePage() {
 
     return fakeCars.filter((car) => {
       const searchable = [
-        car.manufacturer.name,
+        car.manufacturerName,
         car.model,
         car.year,
         car.trim,
@@ -109,7 +116,7 @@ export default function HomePage() {
   }, [search]);
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView {...screenFocus} style={styles.safeArea}>
       <ScrollView
         contentContainerStyle={styles.container}
         showsVerticalScrollIndicator={false}
@@ -119,13 +126,13 @@ export default function HomePage() {
           <View>
             <Text style={styles.eyebrow}>YOUR GARAGE</Text>
             <Text style={styles.title}>
-              Hey, {fakeProfile.display_name ?? fakeProfile.username}
+              Hey, {fakeProfile.displayName ?? fakeProfile.username}
             </Text>
             <MartiniStripe style={styles.headerStripe} />
           </View>
 
-          <Pressable style={styles.profileButton}>
-            <Text style={styles.profileButtonText}>D</Text>
+          <Pressable style={styles.profileButton} onPress={openProfile} accessibilityRole="button" accessibilityLabel="Open profile">
+            <Text style={styles.profileButtonText}>{(fakeProfile.displayName ?? fakeProfile.username).charAt(0).toUpperCase()}</Text>
           </Pressable>
         </View>
 
@@ -246,9 +253,9 @@ export default function HomePage() {
               {/* Digital readout */}
               <View style={styles.gaugeDigitalWrap}>
                 <Text style={styles.gaugeDigital}>
-                  {averageRPM.toLocaleString()}
+                  {summary.averageRPM === null ? "—" : averageRPM.toLocaleString()}
                 </Text>
-                <Text style={styles.gaugeDigitalUnit}>RPM</Text>
+                <Text style={styles.gaugeDigitalUnit}>{summary.averageRPM === null ? "No ratings yet" : "RPM"}</Text>
               </View>
             </View>
           </View>
@@ -291,7 +298,7 @@ export default function HomePage() {
                 >
                   <View>
                     <Text style={styles.searchResultTitle}>
-                      {car.manufacturer.name} {car.model}
+                      {car.manufacturerName} {car.model}
                     </Text>
 
                     <Text style={styles.searchResultSubtitle}>
@@ -335,12 +342,13 @@ export default function HomePage() {
               <Text style={styles.sectionTitle}>Recent drives</Text>
             </View>
 
-            <Pressable>
+            <Pressable onPress={openProfile} accessibilityRole="button">
               <Text style={styles.seeAll}>See all</Text>
             </Pressable>
           </View>
 
-          {fakeDrives.map((drive) => (
+          {summary.history.length === 0 && <Text style={styles.driveDetails}>No drives yet</Text>}
+          {summary.history.slice(0, 3).map((drive) => (
             <Pressable
               key={drive.id}
               style={styles.driveCard}
@@ -353,7 +361,7 @@ export default function HomePage() {
 
               <View style={styles.driveInfo}>
                 <Text style={styles.driveCar}>
-                  {drive.car.manufacturer.name} {drive.car.model}
+                  {drive.car.manufacturerName} {drive.car.model}
                 </Text>
 
                 <Text style={styles.driveDetails}>
@@ -362,7 +370,7 @@ export default function HomePage() {
                 </Text>
 
                 <Text style={styles.driveDate}>
-                  {formatDate(drive.date_driven)}
+                  {formatDate(drive.dateDriven)}
                 </Text>
               </View>
 
@@ -388,15 +396,15 @@ export default function HomePage() {
             <View style={styles.favoriteCard}>
               <Text style={styles.favoriteLabel}>DAILY</Text>
               <MartiniStripe style={styles.favoriteStripe} />
-              <Text style={styles.favoriteCar}>BMW M3</Text>
-              <Text style={styles.favoriteDetails}>2024 · Competition</Text>
+              <Text style={styles.favoriteCar}>{daily.title}</Text>
+              <Text style={styles.favoriteDetails}>{daily.details}</Text>
             </View>
 
             <View style={styles.favoriteCard}>
               <Text style={styles.favoriteLabel}>FUN</Text>
               <MartiniStripe style={styles.favoriteStripe} />
-              <Text style={styles.favoriteCar}>GR86</Text>
-              <Text style={styles.favoriteDetails}>2024 · Premium</Text>
+              <Text style={styles.favoriteCar}>{fun.title}</Text>
+              <Text style={styles.favoriteDetails}>{fun.details}</Text>
             </View>
           </View>
         </View>

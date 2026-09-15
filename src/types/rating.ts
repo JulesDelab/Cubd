@@ -10,6 +10,17 @@ export const RATING_CATEGORIES = [
 export type RatingCategory =
   (typeof RATING_CATEGORIES)[number];
 
+export const MIN_RATING = 0;
+export const MAX_RATING = 10;
+
+export function validateRatings(ratings: Partial<Record<RatingCategory, unknown>>): RatingCategory[] {
+  return RATING_CATEGORIES.filter((category) => {
+    const value = ratings[category];
+    return typeof value !== "number" || !Number.isFinite(value) ||
+      !Number.isInteger(value) || value < MIN_RATING || value > MAX_RATING;
+  });
+}
+
 export type Ratings = {
   handling: number;
   power: number;
