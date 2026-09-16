@@ -1,5 +1,28 @@
 import { Stack } from "expo-router";
+import { ActivityIndicator } from "react-native";
+import { AuthProvider, useAuth } from "../hooks/use-auth";
+import { AuthButton, AuthShell } from "../components/auth-ui";
+import { Brand } from "../constants/brand";
+import { canEnterApp } from "../lib/auth";
 
 export default function RootLayout() {
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#070B14" } }} />;
+  return <AuthProvider><Navigation /></AuthProvider>;
+}
+
+function Navigation() {
+  const auth = useAuth();
+  if (auth.initializing || auth.initializationError) return <AuthShell title="Your garage awaits." subtitle={auth.initializationError ? "We couldn't restore your session. Please try again." : "Restoring your session…"}>
+    {auth.initializationError ? <AuthButton title="Try again" onPress={auth.retryInitialization} /> : <ActivityIndicator color={Brand.azure} />}
+  </AuthShell>;
+  const signedIn = canEnterApp(auth.user, auth.recovering);
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Brand.background } }}>
+    <Stack.Protected guard={!signedIn && !auth.recovering}>
+      <Stack.Screen name="login" /><Stack.Screen name="signup" /><Stack.Screen name="check-email" /><Stack.Screen name="forgot-password" />
+    </Stack.Protected>
+    <Stack.Protected guard={signedIn}>
+      <Stack.Screen name="index" /><Stack.Screen name="profile/[userId]" />
+    </Stack.Protected>
+    <Stack.Protected guard={auth.recovering && Boolean(auth.session)}><Stack.Screen name="reset-password" /></Stack.Protected>
+    <Stack.Screen name="auth/callback" />
+  </Stack>;
 }

@@ -1,5 +1,7 @@
 # V1 codebase review
 
+> Authentication update: this review's original findings below predate the login implementation. Home/Profile now read real account data, and signup, confirmation, recovery, logout, and session handling have been added. See [Authentication](Authentication.md) for migrations, configuration, verification, and remaining device/email checks. The complete drive-logging milestone remains unfinished.
+
 ## Summary
 
 The repository now has Home and Profile screens backed by shared adapted fake data, validated RPM, and profile summaries, plus a Supabase client foundation. It does not yet meet Gate 4's complete fake-data navigation milestone, or the first end-to-end V1 milestone. Prioritize the database/security evidence and functional core flow before further visual polish.

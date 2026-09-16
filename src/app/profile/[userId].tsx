@@ -1,7 +1,9 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { fakeCars, fakeDrives, fakeProfiles } from "../../data/fakeData";
+import { useAuth } from "../../hooks/use-auth";
+import { useAccount } from "../../hooks/use-account";
+import { AccountState, LogoutButton } from "../../components/account-state";
 import { summarizeProfile, resolveFavorite } from "../../lib/profile";
 import { formatDate, formatRPM } from "../../lib/utils";
 import { RATING_CATEGORIES } from "../../types/rating";
@@ -10,14 +12,17 @@ import { blurBeforeNavigation, useScreenFocus } from "../../hooks/use-screen-foc
 export default function ProfilePage() {
   const screenFocus = useScreenFocus();
   const { userId } = useLocalSearchParams<{ userId: string }>();
-  const profile = fakeProfiles.find((entry) => entry.userId === userId);
-  const summary = summarizeProfile(userId, fakeDrives);
+  const { user } = useAuth();
+  const account = useAccount(userId);
+  const profile = account.data?.profile;
+  const summary = summarizeProfile(userId, account.data?.drives ?? []);
   const back = () => {
     blurBeforeNavigation();
     if (router.canGoBack()) router.back();
     else router.replace("/");
   };
 
+  if (!profile) return <AccountState loading={account.loading} error={account.error} own={userId === user?.id} retry={account.retry} />;
   return (
     <SafeAreaView {...screenFocus} style={styles.screen}>
       <Pressable onPress={back} accessibilityRole="button" style={styles.back}>
@@ -43,7 +48,7 @@ export default function ProfilePage() {
           <Text style={styles.heading}>Favorites</Text>
           <View style={styles.row}>
             {([ ["DAILY", profile.favoriteDailyId], ["FUN", profile.favoriteFunId] ] as const).map(([label, id]) => {
-              const favorite = resolveFavorite(id, fakeCars);
+              const favorite = resolveFavorite(id, account.data?.cars ?? []);
               return <View key={label} style={styles.stat}>
                 <Text style={styles.eyebrow}>{label}</Text>
                 <Text style={styles.car}>{favorite.title}</Text>
@@ -54,6 +59,7 @@ export default function ProfilePage() {
           <Text style={styles.heading}>Drive history</Text>
         </>}
         ListEmptyComponent={<Text style={styles.muted}>No drives yet</Text>}
+        ListFooterComponent={userId === user?.id ? <LogoutButton /> : null}
         renderItem={({ item: drive }) => <View style={styles.card}>
           <Text style={styles.car}>{drive.car.manufacturerName} {drive.car.model}</Text>
           <Text style={styles.muted}>{[drive.car.year, drive.car.trim].filter(Boolean).join(" · ")}</Text>

@@ -1,8 +1,14 @@
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { summarizeProfile, resolveFavorite } from "../lib/profile";
-import { MAX_RPM, REDLINE_RPM } from "../lib/rpm";
+import { AccountState } from "../components/account-state";
+import { Brand } from "../constants/brand";
+import { useAccount } from "../hooks/use-account";
+import { useAuth } from "../hooks/use-auth";
 import { blurBeforeNavigation, useScreenFocus } from "../hooks/use-screen-focus";
+import type { AccountData } from "../lib/account";
+import { resolveFavorite, summarizeProfile } from "../lib/profile";
+import { MAX_RPM, REDLINE_RPM } from "../lib/rpm";
+import type { Profile } from "../types/profile";
 // app/index.tsx
 
 import { useMemo, useState } from "react";
@@ -16,22 +22,12 @@ import {
   View,
 } from "react-native";
 
-import {
-  fakeCars,
-  fakeDrives,
-  fakeProfile,
-} from "../data/fakeData";
+import { fakeCars } from "../data/fakeData";
 
 import { formatDate } from "../lib/utils";
 
 // Martini Racing livery
-const MARTINI = {
-  navy: "#0A1F44",
-  navyDeep: "#050B15",
-  azure: "#00AEEF",
-  red: "#E4002B",
-  cream: "#F5F1E6",
-};
+const MARTINI = Brand;
 
 // Circular tachometer geometry
 const GAUGE_SIZE = 230;
@@ -74,20 +70,27 @@ function MartiniStripe({ style, vertical = false }: MartiniStripeProps) {
 }
 
 export default function HomePage() {
+  const { user } = useAuth();
+  const account = useAccount(user?.id ?? "");
+  if (!account.data?.profile) return <AccountState loading={account.loading} error={account.error} own retry={account.retry} />;
+  return <HomeContent {...account.data} profile={account.data.profile} />;
+}
+
+function HomeContent({ profile, drives, cars }: AccountData & { profile: Profile }) {
   const screenFocus = useScreenFocus();
   const [search, setSearch] = useState("");
 
   const summary = useMemo(
-    () => summarizeProfile(fakeProfile.userId, fakeDrives),
-    [],
+    () => summarizeProfile(profile.userId, drives),
+    [profile.userId, drives],
   );
 
   const averageRPM = summary.averageRPM ?? 0;
-  const daily = resolveFavorite(fakeProfile.favoriteDailyId, fakeCars);
-  const fun = resolveFavorite(fakeProfile.favoriteFunId, fakeCars);
+  const daily = resolveFavorite(profile.favoriteDailyId, cars);
+  const fun = resolveFavorite(profile.favoriteFunId, cars);
   const openProfile = () => {
     blurBeforeNavigation();
-    router.push({ pathname: "/profile/[userId]", params: { userId: fakeProfile.userId } });
+    router.push({ pathname: "/profile/[userId]", params: { userId: profile.userId } });
   };
 
   const isRedline = averageRPM >= REDLINE_RPM;
@@ -126,13 +129,13 @@ export default function HomePage() {
           <View>
             <Text style={styles.eyebrow}>YOUR GARAGE</Text>
             <Text style={styles.title}>
-              Hey, {fakeProfile.displayName ?? fakeProfile.username}
+              Hey, {profile.displayName ?? profile.username}
             </Text>
             <MartiniStripe style={styles.headerStripe} />
           </View>
 
           <Pressable style={styles.profileButton} onPress={openProfile} accessibilityRole="button" accessibilityLabel="Open profile">
-            <Text style={styles.profileButtonText}>{(fakeProfile.displayName ?? fakeProfile.username).charAt(0).toUpperCase()}</Text>
+            <Text style={styles.profileButtonText}>{(profile.displayName ?? profile.username).charAt(0).toUpperCase()}</Text>
           </Pressable>
         </View>
 
@@ -270,6 +273,7 @@ export default function HomePage() {
             </Text>
           </View>
 
+          <Text style={styles.driveDetails}>Demo catalog · drive logging is coming next</Text>
           <View style={styles.searchContainer}>
             <Text style={styles.searchIcon}>⌕</Text>
 
@@ -387,9 +391,11 @@ export default function HomePage() {
 
         {/* Favorites */}
         <View style={styles.section}>
-          <View style={styles.sectionTitleInline}>
-            <View style={styles.sectionAccent} />
-            <Text style={styles.sectionTitle}>Your favorites</Text>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionTitleInline}>
+              <View style={styles.sectionAccent} />
+              <Text style={styles.sectionTitle}>Your favorites</Text>
+            </View>
           </View>
 
           <View style={styles.favoriteRow}>
@@ -422,7 +428,7 @@ const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 20,
     paddingTop: 16,
-    paddingBottom: 48,
+    paddingBottom: 20,
   },
 
   header: {
@@ -673,7 +679,6 @@ const styles = StyleSheet.create({
     color: MARTINI.cream,
     fontSize: 18,
     fontWeight: "800",
-    marginBottom: 12,
   },
 
   seeAll: {

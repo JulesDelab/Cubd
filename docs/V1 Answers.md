@@ -180,6 +180,8 @@ Login methods V1 support
 
 - Email/password
 
+Implementation decisions: login is required before browsing; confirm email at signup; support password recovery, persistent sessions, and logout. Usernames preserve uppercase/lowercase letters and are unique case-insensitively. Use standard Supabase emails for initial testing. See [Authentication](Authentication.md) for the full flow and delivery limits.
+
 ---
 
 ## 14. Privacy

@@ -1,4 +1,10 @@
-# Welcome to your Expo app 👋
+# Cubd
+
+For signup, email confirmation, login, password recovery, and testing instructions, see [Authentication](docs/Authentication.md).
+
+Start the configured web authentication preview with `npx expo start --web --port 8082`.
+
+## Expo development
 
 This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
 

@@ -408,6 +408,8 @@ The app can:
 
 # Gate 6 — Authentication
 
+Current implementation decisions and acceptance steps are in [Authentication](Authentication.md): login before browsing, confirmed email/password accounts, case-preserving usernames, password recovery, persistent sessions, and logout.
+
 **Where:** Supabase + React Native
 
 ### Supabase

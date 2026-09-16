@@ -1,0 +1,15 @@
+# Only declared settings are pushed; unrelated hosted configuration stays intact.
+project_id = "Cubd"
+
+[auth]
+site_url = "http://localhost:8082"
+additional_redirect_urls = ["cubd://auth/callback", "http://localhost:8082/auth/callback", "http://localhost:8081/auth/callback", "http://127.0.0.1:8082/auth/callback", "http://127.0.0.1:8081/auth/callback"]
+enable_signup = true
+minimum_password_length = 8
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+
+# Use standard Supabase emails. Custom templates require a custom SMTP provider
+# (or an eligible paid plan). See docs/Authentication.md for that future option.
