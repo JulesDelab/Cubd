@@ -6,7 +6,7 @@ import { useAccount } from "../hooks/use-account";
 import { useAuth } from "../hooks/use-auth";
 import { blurBeforeNavigation, useScreenFocus } from "../hooks/use-screen-focus";
 import type { AccountData } from "../lib/account";
-import { resolveFavorite, summarizeProfile } from "../lib/profile";
+import { resolveFavorite } from "../lib/profile";
 import { MAX_RPM, REDLINE_RPM } from "../lib/rpm";
 import type { Profile } from "../types/profile";
 // app/index.tsx
@@ -71,19 +71,16 @@ function MartiniStripe({ style, vertical = false }: MartiniStripeProps) {
 
 export default function HomePage() {
   const { user } = useAuth();
-  const account = useAccount(user?.id ?? "");
+  const account = useAccount(user?.id ?? "", 3);
   if (!account.data?.profile) return <AccountState loading={account.loading} error={account.error} own retry={account.retry} />;
   return <HomeContent {...account.data} profile={account.data.profile} />;
 }
 
-function HomeContent({ profile, drives, cars }: AccountData & { profile: Profile }) {
+function HomeContent({ profile, drives, cars, stats }: AccountData & { profile: Profile }) {
   const screenFocus = useScreenFocus();
   const [search, setSearch] = useState("");
 
-  const summary = useMemo(
-    () => summarizeProfile(profile.userId, drives),
-    [profile.userId, drives],
-  );
+  const summary = { ...stats, history: drives };
 
   const averageRPM = summary.averageRPM ?? 0;
   const daily = resolveFavorite(profile.favoriteDailyId, cars);

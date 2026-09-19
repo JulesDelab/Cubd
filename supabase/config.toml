@@ -12,4 +12,4 @@ enable_signup = true
 enable_confirmations = true
 
 # Use standard Supabase emails. Custom templates require a custom SMTP provider
-# (or an eligible paid plan). See docs/Authentication.md for that future option.
+# (or an eligible paid plan). See README.md for email setup.

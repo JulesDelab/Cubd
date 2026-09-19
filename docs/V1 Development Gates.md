@@ -31,12 +31,14 @@ The same car can be logged again if the user's experience changes or they want t
 - Car
 - Date driven
 - Six category ratings
-- Written review
-- One photo
+- Written review (optional)
+- One photo (optional)
 - Ownership/usage status
 - Derived RPM
 
 ### Rating categories
+
+Ratings use whole numbers from **0 through 10**, in increments of 1. Zero is valid; fractional ratings are invalid. Review and photo are optional. Without a photo, omit the large image; a small manufacturer logo is desired only when usage rights are established, with a neutral fallback otherwise.
 
 Every car uses the same six categories:
 
@@ -53,7 +55,7 @@ RPM is the derived overall experience score.
 
 The user never manually enters an overall score.
 
-The six ratings are averaged equally and converted to the 0–10,000 RPM scale.
+The six ratings are averaged equally and multiplied by 1,000, rounded to the nearest integer. Valid drive scores range from 0–10,000 RPM; the gauge still displays 0–10,000 RPM.
 
 ```text
 0 ───────────────────────── 10,000 RPM
@@ -171,6 +173,8 @@ Anything outside the core loop is explicitly postponed.
 # Gate 2 — Database Design
 
 **Where:** Supabase Dashboard → SQL Editor
+
+Implementation: the complete migration chain rebuilds the five application tables, Auth profile trigger, history queries, and photo bucket. The pending drive-contract migration enforces integer 0–10 ratings and allowed usage/suggestion statuses; review/photo stay nullable and repeat drives are allowed. RPM is calculated in application/profile queries, not stored. The earlier 1–10 chain and SQL tests passed on isolated PostgreSQL; the revised 0–10 SQL tests and a full Supabase reset remain unverified. The hosted baseline still needs reconciliation and the drive-contract migration needs deployment; see [README](../README.md#database).
 
 ### Initial structure
 
@@ -292,6 +296,8 @@ or SQL Editor
 
 RLS must be enabled.
 
+Implementation: owner-drive isolation, public reads, automatic profile creation, and protected profile admin/ownership fields have SQL coverage. The captured schema lacks client catalog-write and suggestion grants; add them only with verified administration/moderation controls. Legacy suggestion owner-update policies must not permit users to approve themselves. Full Gate 3 acceptance remains open.
+
 ### Intended V1 visibility
 
 Profiles are public.
@@ -408,7 +414,9 @@ The app can:
 
 # Gate 6 — Authentication
 
-Current implementation decisions and acceptance steps are in [Authentication](Authentication.md): login before browsing, confirmed email/password accounts, case-preserving usernames, password recovery, persistent sessions, and logout.
+V1 requires login before browsing, confirmed email/password accounts, password recovery, persistent sessions, and logout. Usernames preserve case, accept 3–30 ASCII letters/digits/underscores, and are unique case-insensitively. Passwords require at least eight characters; signup includes password confirmation. Keep standard Supabase emails and mandatory confirmation. Resend has a persisted 60-second cooldown. Recovery stays active across reloads until completion or logout, then returns to Login. New accounts have empty history, no average, and unset favorites. See [README](../README.md#authentication-setup) for email/callback configuration.
+
+Still verify real inbox delivery and Android/iOS development builds: confirmation/recovery while closed and running, reopen persistence, logout/Back protection, expired links, keyboards, and network retry. Existing API/browser checks do not establish native acceptance.
 
 **Where:** Supabase + React Native
 
@@ -643,7 +651,18 @@ GT86
 911
 ```
 
-The exact visual layout can be designed during implementation.
+### History presentation and loading
+
+- Drive entries are compact by default: thumbnail (or missing-photo fallback), exact car identity, driven date, and RPM. Each entry expands independently to reveal the six ratings, review, usage status, and square photo, when available.
+- Initially load the ten newest drives. **Show more** appends up to twenty older drives without resetting scroll position or expanded entries. Use a virtualized list, not numbered pages.
+- Offer car search (manufacturer/model/generation/year/trim) and a **year driven** filter. Filters apply to the full history on the server, not just entries already loaded.
+- Calculate profile counts and average RPM separately on the server across the full history. Cars driven counts distinct cars; average RPM averages the rounded RPM of each car's latest drive. Empty history has no average.
+- Order by driven date descending, creation timestamp descending, then ID ascending. Use those fields as the pagination cursor; repeat drives remain separate entries.
+- Keep loaded entries on a load-more failure and offer retry. Indicate empty history, no filter matches, and the end of the list. Logout remains reachable above the history.
+
+Implementation: history uses a one-row lookahead and preserves the original timestamp precision in its cursor. Statistics/history queries use caller RLS. Search is a literal, case-insensitive substring; filters do not change full-history totals. Refresh to see new drives; date edits can change pagination order. Public HTTPS URLs and bucket/object-path photo references are supported.
+
+Verified on web: expansion, 10 → 30 → 35 loading, combined car/year filters, and SQL/API reads. Still verify Android/iOS layouts/accessibility, real photo rendering, and failed-load/reconnect retry with existing entries retained.
 
 ### Gate passes when
 
@@ -661,7 +680,7 @@ Photos are part of V1.
 
 The intended V1 model is:
 
-> 1 photo per review, square, public.
+> Up to 1 optional photo per review, square, public.
 
 ### Flow
 
@@ -679,7 +698,7 @@ Drive
 
 Do not store the actual image binary inside PostgreSQL.
 
-Implementation details such as compression and cropping can be decided during development.
+The captured public drive-photos bucket allows JPEG/PNG/WebP up to 5 MiB. Upload/delete policies scope objects to the user ID in the first path segment. Replacement/listing policies, actual uploads, compression, cropping, and API ownership tests remain to be completed. Without a photo, omit the large image and use a neutral thumbnail unless manufacturer-logo usage rights have been established.
 
 ### Gate passes when
 

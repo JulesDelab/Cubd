@@ -27,8 +27,8 @@ V1 records:
 - Car
 - Date driven
 - Rating categories
-- Written review
-- Photo
+- Written review (optional)
+- Photo (optional)
 - Whether it was borrowed, rented, owned, etc.
 
 The exact structure of these fields still needs to be determined during implementation.
@@ -46,7 +46,7 @@ Instead of asking for one arbitrary overall rating, users rate the car across si
 - Looks
 - Fuel economy
 
-For V1, **every car uses the same categories**.
+For V1, **every car uses the same categories**, rated with integers from **0–10** in increments of 1.
 
 The user does not directly provide an overall score.
 
@@ -149,7 +149,7 @@ Keep the following features for V2
 - Likes
 - Comments
 - Activity feed
-- Public reviews
+- Social interactions on public reviews (reviews themselves are public in V1)
 - Friends
 
 ---
@@ -158,9 +158,9 @@ Keep the following features for V2
 
 Photos are part of the V1 drive information.
 
-Still to decide:
+Decided: review and photo are optional. Without a photo, show no large image; a small manufacturer logo is conditional on established usage rights, otherwise use a neutral fallback.
 
-- 1 photo per review
+- Up to 1 optional photo per review
 - Square
 - Public
 
@@ -180,7 +180,7 @@ Login methods V1 support
 
 - Email/password
 
-Implementation decisions: login is required before browsing; confirm email at signup; support password recovery, persistent sessions, and logout. Usernames preserve uppercase/lowercase letters and are unique case-insensitively. Use standard Supabase emails for initial testing. See [Authentication](Authentication.md) for the full flow and delivery limits.
+Implementation decisions: login is required before browsing; confirm email at signup; support password recovery, persistent sessions, and logout. Usernames preserve uppercase/lowercase letters and are unique case-insensitively. Use standard Supabase emails for initial testing. See [Gate 6](V1%20Development%20Gates.md#gate-6--authentication) for decisions and [README](../README.md#authentication-setup) for setup.
 
 ---
 

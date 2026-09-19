@@ -8,13 +8,11 @@ This file is the shared baseline for agent work throughout this repository. Keep
 2. Read the relevant product docs before making product, architecture, or design changes:
    - [V1 Development Gates](docs/V1%20Development%20Gates.md): implementation roadmap, decisions, and acceptance criteria.
    - [V1 Answers](docs/V1%20Answers.md): original product intent and questions.
-   - [Current Code Review](docs/Current%20Code%20Review.md): implementation findings and verification gaps; recheck against current code.
-   - [Authentication](docs/Authentication.md): account flows, email configuration, security changes, and test instructions.
    - [Future Versions](docs/Future%20Versions.md): deferred ideas, not V1 requirements.
 3. Inspect the relevant implementation, tests, package scripts, and working-tree changes. Preserve unrelated work.
 4. **Expo HAS CHANGED:** read the exact [Expo SDK 57 documentation](https://docs.expo.dev/versions/v57.0.0/) before writing any code, including the relevant API pages. Do not rely on remembered APIs from older SDKs.
 
-Explicit user decisions take precedence over this baseline. Use the Development Gates for the consolidated V1 plan where the older Answers document conflicts with it. A code review is evidence of implementation, not a new product specification. If a consequential decision remains unresolved, identify it and clarify before implementing behavior that depends on it; continue independent work.
+Explicit user decisions take precedence over this baseline. Use the Development Gates for the consolidated V1 plan where the older Answers document conflicts with it. If a consequential decision remains unresolved, identify it and clarify before implementing behavior that depends on it; continue independent work.
 
 ## Product and design decisions from the docs
 
@@ -63,12 +61,12 @@ These are project engineering conventions, distinct from product choices above.
 
 The following are current code/review conventions, not proof that all product questions are settled. Change them deliberately with matching docs and tests when required.
 
-- Ratings are finite integers from 0 through 10. `src/lib/rpm.ts` derives `Math.round((sum / 6) * 1000)`; the documented 8/9/10/7/9/6 example yields **8,167 RPM**. Reuse shared validation and scale constants.
+- Ratings are finite integers from 0 through 10; the gauge still spans 0–10,000 RPM and the minimum valid drive score is 0 RPM. `src/lib/rpm.ts` derives `Math.round((sum / 6) * 1000)`; the documented 8/9/10/7/9/6 example yields **8,167 RPM**. Reuse shared validation and scale constants.
 - Treat `date_driven` as a calendar date (`YYYY-MM-DD`), validate actual calendar values, and avoid timezone shifts. Keep it distinct from creation timestamps.
 - Profile history includes repeated drives, sorted by driven date descending, creation time descending, then ID ascending. Cars driven counts distinct cars; average RPM uses each car's latest drive. Empty history has no average, rather than an invented score.
-- Home shows three recent drives; Profile retains all history. Resolve favorites by ID and handle unset or missing cars.
+- Home loads three recent drives; Profile initially loads ten compact, expandable entries and appends twenty via Show more. Keep all history accessible with stable cursors and server-side car/year-driven filters. Full-profile statistics come from separate server queries, never the loaded page. Resolve favorites by ID and handle unset or missing cars.
 - Ownership values are `owned`, `borrowed`, `rented`, `test_drive`, and `other`. Suggestion states are `pending`, `approved`, and `rejected`; reject unknown values at boundaries.
-- Review and photo are currently nullable/optional. The final required-field policy and rating increment product wording remain open; do not silently tighten the schema or validation.
+- Review and photo are optional nullable fields. Without a photo, omit the large image; a small manufacturer-logo fallback is desired only once usage rights are established. Use a neutral fallback until then.
 - Car-page aggregate RPM semantics and stored-versus-query-derived RPM remain implementation decisions to document before introducing them.
 
 ## Database and security standards
@@ -91,7 +89,7 @@ The following are current code/review conventions, not proof that all product qu
 - For backend work, verify migrations and actual reads/writes, ownership, authentication persistence, and uploads as applicable. Do not infer these from mocks.
 - For documentation-only changes, check accuracy, links, and the diff; application tests are unnecessary unless runtime behavior also changed.
 - Summarize what changed, relevant checks and outcomes, and remaining limitations. Never claim a check ran when it did not.
-- Record new durable product/design decisions in the relevant `docs/` file and update this baseline when needed. Keep transient progress and test counts out of this file.
+- Keep documentation lean: durable decisions and remaining acceptance work belong in V1 Development Gates, original intent in V1 Answers, deferred ideas in Future Versions, and setup/testing in README. Do not create per-task reports, standalone implementation docs, or duplicate progress logs. Keep this file focused on agent conventions; update existing guidance rather than adding another source.
 
 ## Official technical references
 

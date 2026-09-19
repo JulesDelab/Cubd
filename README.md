@@ -1,62 +1,69 @@
 # Cubd
 
-For signup, email confirmation, login, password recovery, and testing instructions, see [Authentication](docs/Authentication.md).
+Cubd is a mobile app for logging cars driven, rating the experience, and keeping a personal driving history. Built with React Native, Expo 57, TypeScript, and Supabase (PostgreSQL, Auth, Storage). Android and iOS are the target platforms; web supports development.
 
-Start the configured web authentication preview with `npx expo start --web --port 8082`.
+## Project docs
 
-## Expo development
+- [V1 Development Gates](docs/V1%20Development%20Gates.md): current decisions, roadmap, acceptance criteria, and remaining work.
+- [V1 Answers](docs/V1%20Answers.md): original product intent; the Gates take precedence when they differ.
+- [Future Versions](docs/Future%20Versions.md): ideas to keep for later.
+- [AGENTS.md](AGENTS.md): coding-agent working conventions.
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Keep durable decisions in the V1 docs and setup instructions here. Do not create separate reports for individual tasks or duplicate progress logs.
 
-## Get started
+## Run locally
 
-1. Install dependencies
+Install dependencies with `npm install`. Create an untracked `.env`:
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```dotenv
+EXPO_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=YOUR_PUBLISHABLE_OR_ANON_KEY
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Use a publishable or legacy anon key, never a secret/service-role key. Restart Expo after changing environment variables.
 
-### Other setup steps
+```sh
+npm start
+# Web development:
+npx expo start --web --port 8082
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+Routes live in `src/app`, shared UI in `src/components`, data/domain helpers in `src/lib`, and generated database types in `src/types/database.ts`.
 
-## Learn more
+Authentication and Home/Profile history use Supabase. Catalog search still uses marked demo data; the complete search → log → save flow is unfinished.
 
-To learn more about developing your project with Expo, look at the following resources:
+## Authentication setup
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Keep email confirmation enabled and use standard Supabase confirmation/recovery emails. The HTML files in `supabase/templates` are inactive. The default email provider is limited to initial team testing; configure custom SMTP before general-user signup.
 
-## Join the community
+`supabase/config.toml` declares the development Site URL (`http://localhost:8082`) and allowed callbacks: `cubd://auth/callback` for native builds, and `/auth/callback` on localhost/127.0.0.1 ports 8081/8082 for web. Add the exact deployed HTTPS callback and Site URL before web deployment. Native callback acceptance requires development builds, not Expo Go.
 
-Join our community of developers creating universal apps.
+## Database
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+`supabase/migrations` is the ordered source for rebuilding the application schema on a new Supabase database. Supabase supplies Auth/Storage infrastructure. Apply the complete chain; `sample-data.sql` is optional demo data.
+
+The initial baseline reconstructs the pre-existing schema. Auth and history changes have been applied to the linked project; the new baseline and drive-contract migration have not been reconciled/deployed there. Do not execute the initial CREATE statements against existing tables or reset the hosted database. Compare the actual schema and migration history first, record the matching baseline as applied, then preview pending changes.
+
+Keep applied migrations stable. Merge unpublished changes before deployment where practical. A deliberate squash of applied history also requires reconciling the linked migration history and retaining bucket inserts and other data statements. See [Supabase migration squash](https://supabase.com/docs/reference/cli/supabase-migration-squash).
+
+For a disposable local Supabase stack with Docker:
+
+```sh
+npx --no-install supabase start
+npx --no-install supabase db reset --local --no-seed
+```
+
+Reset removes that local stack's data. The SQL chain has been replayed on isolated PostgreSQL with minimal platform fixtures; a full Supabase reset and Storage API verification remain outstanding. `supabase/tests/fixtures/platform.sql` is only for a new disposable vanilla PostgreSQL cluster, never an existing Supabase database. Remove disposable databases after verification.
+
+The schema JSON files record inspected definitions used to reconstruct the baseline, not application data. Keep them until hosted-baseline reconciliation is complete.
+
+## Checks
+
+```sh
+npm run typecheck
+npm test
+```
+
+ESLint is not configured. SQL regression tests are in `supabase/tests/*.sql`; run them with `psql -X -v ON_ERROR_STOP=1 -f <test-file>` against the test database. They roll back their fixture records. Apply all migrations first.
+
+The opt-in `node scripts/test-auth-live.cjs --linked` checks Auth/Data APIs with disposable accounts and cleans them up. It does not send emails. Real inbox delivery, native callbacks/session persistence, mobile interaction, and photo uploads still require acceptance testing in the V1 gates.

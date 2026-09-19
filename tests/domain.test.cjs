@@ -27,12 +27,13 @@ test('calendar validation rejects invalid dates without rollover', () => {
 
 test('RPM endpoints and documented example', () => {
   assert.equal(calculateRPM(ratings(0)), 0);
+  assert.equal(calculateRPM(ratings(1)), 1000);
   assert.equal(calculateRPM(ratings(10)), 10000);
   assert.equal(calculateRPM({ handling: 8, power: 9, sound: 10, comfort: 7, looks: 9, fuel_economy: 6 }), 8167);
 });
 
 test('invalid ratings identify categories and reject calculation', () => {
-  for (const value of [undefined, NaN, Infinity, -Infinity, -1, 11, 0.5, '5']) {
+  for (const value of [undefined, NaN, Infinity, -Infinity, -1, 11, 0.5, 1.5, '5']) {
     const input = { ...ratings(5), handling: value };
     assert.deepEqual(validateRatings(input), ['handling']);
     assert.throws(() => calculateRPM(input), /handling/);
@@ -40,6 +41,20 @@ test('invalid ratings identify categories and reject calculation', () => {
   const missing = ratings(5);
   delete missing.sound;
   assert.throws(() => calculateRPM(missing), /sound/);
+});
+
+test('zero ratings remain real scores through validation, mapping and profile averages', () => {
+  for (const category of RATING_CATEGORIES) {
+    const input = { ...ratings(6), [category]: 0 };
+    assert.deepEqual(validateRatings(input), []);
+    assert.equal(calculateRPM(input), 5000);
+  }
+  const zero = mapDrive({ ...fakeDriveRows[0], ...ratings(0) });
+  assert.equal(zero.rpm, 0);
+  assert.deepEqual(zero.ratings, ratings(0));
+  const summary = summarizeProfile(zero.userId, [zero]);
+  assert.equal(summary.carsDriven, 1);
+  assert.equal(summary.averageRPM, 0);
 });
 
 test('adapters preserve model fields, optional values, and derive RPM from ratings', () => {

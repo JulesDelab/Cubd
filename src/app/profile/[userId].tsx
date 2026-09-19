@@ -1,100 +1,135 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { FlatList, Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../../hooks/use-auth";
 import { useAccount } from "../../hooks/use-account";
 import { AccountState, LogoutButton } from "../../components/account-state";
-import { summarizeProfile, resolveFavorite } from "../../lib/profile";
-import { formatDate, formatRPM } from "../../lib/utils";
-import { RATING_CATEGORIES } from "../../types/rating";
+import { AuthButton, AuthField, AuthMessage } from "../../components/auth-ui";
+import { DriveHistoryCard } from "../../components/drive-history-card";
+import { Brand } from "../../constants/brand";
+import { MaxContentWidth, Spacing } from "../../constants/theme";
+import { resolveFavorite } from "../../lib/profile";
+import { INITIAL_HISTORY_SIZE, type HistoryFilters } from "../../lib/drive-history";
+import { formatRPM } from "../../lib/utils";
+import type { Drive } from "../../types/drive";
 import { blurBeforeNavigation, useScreenFocus } from "../../hooks/use-screen-focus";
 
 export default function ProfilePage() {
-  const screenFocus = useScreenFocus();
   const { userId } = useLocalSearchParams<{ userId: string }>();
+  return <ProfileContent key={userId} userId={userId} />;
+}
+
+function ProfileContent({ userId }: { userId: string }) {
+  const screenFocus = useScreenFocus();
   const { user } = useAuth();
-  const account = useAccount(userId);
-  const profile = account.data?.profile;
-  const summary = summarizeProfile(userId, account.data?.drives ?? []);
+  const [filters, setFilters] = useState<HistoryFilters>({ search: "", year: null });
+  const [search, setSearch] = useState("");
+  const [year, setYear] = useState("");
+  const [filterError, setFilterError] = useState<string | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const list = useRef<FlatList<Drive>>(null);
+  const account = useAccount(userId, INITIAL_HISTORY_SIZE, filters);
+  const data = account.data;
+  const profile = data?.profile;
+  const filtered = !!filters.search || filters.year !== null;
+  const applyFilters = () => {
+    const value = year.trim();
+    if (value && (!/^\d{4}$/.test(value) || Number(value) < 1)) {
+      setFilterError("Enter a four-digit driven year, or leave it blank.");
+      return;
+    }
+    Keyboard.dismiss();
+    setFilterError(null);
+    setExpanded(new Set());
+    setFilters({ search: search.trim(), year: value ? Number(value) : null });
+    list.current?.scrollToOffset({ offset: 0, animated: false });
+  };
+  const clearFilters = () => {
+    setSearch(""); setYear(""); setFilterError(null); setExpanded(new Set());
+    setFilters({ search: "", year: null });
+  };
   const back = () => {
     blurBeforeNavigation();
     if (router.canGoBack()) router.back();
     else router.replace("/");
   };
 
-  if (!profile) return <AccountState loading={account.loading} error={account.error} own={userId === user?.id} retry={account.retry} />;
-  return (
-    <SafeAreaView {...screenFocus} style={styles.screen}>
-      <Pressable onPress={back} accessibilityRole="button" style={styles.back}>
-        <Text style={styles.backText}>‹ Back</Text>
-      </Pressable>
-      {!profile ? <View style={styles.content}>
-        <Text style={styles.title}>Profile not found</Text>
-        <Text style={styles.muted}>This profile is unavailable.</Text>
-      </View> : <FlatList
-        data={summary.history}
-        keyExtractor={(drive) => drive.id}
-        contentContainerStyle={styles.content}
-        ListHeaderComponent={<>
-          <Text style={styles.eyebrow}>PUBLIC PROFILE</Text>
-          <Text style={styles.title}>{profile.displayName ?? profile.username}</Text>
-          <Text style={styles.muted}>@{profile.username}</Text>
-          <View style={styles.stripe} />
-          <View style={styles.row}>
-            <View style={styles.stat}><Text style={styles.number}>{summary.carsDriven}</Text><Text style={styles.muted}>Cars driven</Text></View>
-            <View style={styles.stat}><Text style={styles.number}>{summary.averageRPM === null ? "No ratings yet" : formatRPM(summary.averageRPM)}</Text><Text style={styles.muted}>Average RPM</Text></View>
-          </View>
-          <Text style={styles.note}>Average uses your latest experience with each car.</Text>
-          <Text style={styles.heading}>Favorites</Text>
-          <View style={styles.row}>
-            {([ ["DAILY", profile.favoriteDailyId], ["FUN", profile.favoriteFunId] ] as const).map(([label, id]) => {
-              const favorite = resolveFavorite(id, account.data?.cars ?? []);
-              return <View key={label} style={styles.stat}>
-                <Text style={styles.eyebrow}>{label}</Text>
-                <Text style={styles.car}>{favorite.title}</Text>
-                {!!favorite.details && <Text style={styles.muted}>{favorite.details}</Text>}
-              </View>;
-            })}
-          </View>
-          <Text style={styles.heading}>Drive history</Text>
-        </>}
-        ListEmptyComponent={<Text style={styles.muted}>No drives yet</Text>}
-        ListFooterComponent={userId === user?.id ? <LogoutButton /> : null}
-        renderItem={({ item: drive }) => <View style={styles.card}>
-          <Text style={styles.car}>{drive.car.manufacturerName} {drive.car.model}</Text>
-          <Text style={styles.muted}>{[drive.car.year, drive.car.trim].filter(Boolean).join(" · ")}</Text>
-          <Text style={styles.note}>{formatDate(drive.dateDriven)} · {drive.ownershipStatus.replace("_", " ")}</Text>
-          <Text style={styles.rpm}>{formatRPM(drive.rpm)}</Text>
-          <View style={styles.ratings}>
-            {RATING_CATEGORIES.map((category) => <Text key={category} style={styles.rating}>
-              {category === "fuel_economy" ? "Fuel economy" : category.charAt(0).toUpperCase() + category.slice(1)}: {drive.ratings[category]}/10
-            </Text>)}
-          </View>
-          {!!drive.review && <Text style={styles.review}>{drive.review}</Text>}
+  if (!profile || !data) return <AccountState loading={account.loading} error={account.error} own={userId === user?.id} retry={account.retry} />;
+  return <SafeAreaView {...screenFocus} style={styles.screen}>
+    <View style={styles.topBar}>
+      <Pressable onPress={back} accessibilityRole="button" style={styles.back}><Text style={styles.backText}>‹ Back</Text></Pressable>
+      {userId === user?.id && <LogoutButton />}
+    </View>
+    <FlatList ref={list} data={data.drives} extraData={expanded} keyExtractor={drive => drive.id}
+      contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+      ListHeaderComponent={<>
+        <Text style={styles.eyebrow}>PUBLIC PROFILE</Text>
+        <Text accessibilityRole="header" style={styles.title}>{profile.displayName ?? profile.username}</Text>
+        <Text style={styles.muted}>@{profile.username}</Text>
+        <View style={styles.stripe} />
+        <View style={styles.row}>
+          <View style={styles.stat}><Text style={styles.number}>{data.stats.carsDriven}</Text><Text style={styles.muted}>Cars driven</Text></View>
+          <View style={styles.stat}><Text style={styles.number}>{data.stats.averageRPM === null ? "No ratings yet" : formatRPM(data.stats.averageRPM)}</Text><Text style={styles.muted}>Average RPM</Text></View>
+        </View>
+        <Text style={styles.note}>Average uses the latest experience with each car across the full history.</Text>
+        <Text accessibilityRole="header" style={styles.heading}>Favorites</Text>
+        <View style={styles.row}>
+          {([["DAILY", profile.favoriteDailyId], ["FUN", profile.favoriteFunId]] as const).map(([label, id]) => {
+            const favorite = resolveFavorite(id, data.cars);
+            return <View key={label} style={styles.stat}><Text style={styles.eyebrow}>{label}</Text>
+              <Text style={styles.car}>{favorite.title}</Text>
+              {!!favorite.details && <Text style={styles.muted}>{favorite.details}</Text>}
+            </View>;
+          })}
+        </View>
+        <Text accessibilityRole="header" style={styles.heading}>Drive history</Text>
+        <Text style={styles.note}>{data.stats.totalDrives} {data.stats.totalDrives === 1 ? "drive" : "drives"} in total · newest first</Text>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: showFilters }} aria-expanded={showFilters} onPress={() => setShowFilters(value => !value)} style={styles.back}>
+          <Text style={styles.backText}>{showFilters ? "Hide filters ▴" : filtered ? "Edit filters ▾" : "Search & filter ▾"}</Text>
+        </Pressable>
+        {filtered && <Text style={styles.note}>Showing {[filters.search, filters.year].filter(Boolean).join(" · ")}</Text>}
+        {showFilters && <View style={styles.filters}>
+          <AuthField label="Search drive history" placeholder="Manufacturer, model, year or trim" value={search} onChangeText={setSearch} maxLength={100} returnKeyType="search" onSubmitEditing={applyFilters} />
+          <AuthField label="Year driven" placeholder="All years" value={year} onChangeText={setYear} maxLength={4} keyboardType="number-pad" onSubmitEditing={applyFilters} />
+          {filterError && <AuthMessage error>{filterError}</AuthMessage>}
+          <AuthButton title="Apply filters" onPress={applyFilters} secondary />
+          {filtered && <AuthButton title="Clear filters" onPress={clearFilters} secondary />}
         </View>}
-      />}
-    </SafeAreaView>
-  );
+        <Text style={styles.hint}>Tap a drive to expand its ratings, review and photo.</Text>
+      </>}
+      ListEmptyComponent={<Text style={styles.muted}>{filtered ? "No drives match these filters. Try another car or year." : "No drives yet."}</Text>}
+      ListFooterComponent={<View style={styles.footer}>
+        <Text style={styles.muted} accessibilityLiveRegion="polite">
+          {filtered ? `${data.drives.length} matching drives loaded` : `${data.drives.length} of ${data.stats.totalDrives} drives loaded`}
+        </Text>
+        {account.moreError && <AuthMessage error>Older drives could not load. Your current history is still here.</AuthMessage>}
+        {data.nextCursor ? <AuthButton title={account.moreError ? "Retry loading older drives" : "Show more"} busy={account.loadingMore} onPress={() => void account.loadMore()} />
+          : data.drives.length > 0 && <Text style={styles.muted}>{filtered ? "All matching drives shown." : "You're all caught up."}</Text>}
+      </View>}
+      renderItem={({ item }) => <DriveHistoryCard drive={item} expanded={expanded.has(item.id)} onToggle={() => setExpanded(previous => {
+        const next = new Set(previous);
+        if (next.has(item.id)) next.delete(item.id); else next.add(item.id);
+        return next;
+      })} />}
+    />
+  </SafeAreaView>;
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#070B14" },
-  back: { paddingHorizontal: 20, paddingVertical: 12, alignSelf: "flex-start" },
-  backText: { color: "#00AEEF", fontSize: 18, fontWeight: "700" },
-  content: { padding: 20, paddingBottom: 48 },
-  title: { color: "#F5F1E6", fontSize: 28, fontWeight: "800", marginVertical: 6 },
-  eyebrow: { color: "#8994AD", fontSize: 11, fontWeight: "800", letterSpacing: 1.5 },
-  stripe: { backgroundColor: "#E4002B", height: 4, width: 46, marginVertical: 20 },
-  row: { flexDirection: "row", gap: 10 },
-  stat: { flex: 1, backgroundColor: "#0F1626", borderRadius: 18, padding: 16, gap: 8 },
-  number: { color: "#F5F1E6", fontSize: 22, fontWeight: "800" },
-  muted: { color: "#8994AD", fontSize: 13, lineHeight: 20 },
-  note: { color: "#8994AD", fontSize: 12, marginTop: 8, lineHeight: 18 },
-  heading: { color: "#F5F1E6", fontSize: 20, fontWeight: "800", marginTop: 28, marginBottom: 14 },
-  card: { backgroundColor: "#0F1626", borderRadius: 18, padding: 18, marginBottom: 12, borderLeftWidth: 4, borderLeftColor: "#00AEEF" },
-  car: { color: "#F5F1E6", fontSize: 17, fontWeight: "800" },
-  rpm: { color: "#F5F1E6", fontSize: 22, fontWeight: "900", marginVertical: 12 },
-  ratings: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  rating: { color: "#8994AD", fontSize: 12 },
-  review: { color: "#F5F1E6", fontSize: 14, lineHeight: 22, marginTop: 14 },
+  screen: { flex: 1, backgroundColor: Brand.background },
+  topBar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: Spacing.three },
+  back: { padding: Spacing.two, minHeight: 48, justifyContent: "center" }, backText: { color: Brand.azure, fontSize: 18, fontWeight: "700" },
+  content: { padding: Spacing.three, paddingBottom: Spacing.six, width: "100%", maxWidth: MaxContentWidth, alignSelf: "center" },
+  title: { color: Brand.cream, fontSize: 28, fontWeight: "800", marginVertical: Spacing.two },
+  eyebrow: { color: Brand.muted, fontSize: 11, fontWeight: "800", letterSpacing: 1.5 },
+  stripe: { backgroundColor: Brand.red, height: 4, width: 46, marginVertical: Spacing.three },
+  row: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
+  stat: { flex: 1, minWidth: 130, backgroundColor: Brand.panel, borderRadius: 16, padding: Spacing.three, gap: Spacing.two },
+  number: { color: Brand.cream, fontSize: 22, fontWeight: "800" }, muted: { color: Brand.muted, fontSize: 13, lineHeight: 20 },
+  note: { color: Brand.muted, fontSize: 12, marginTop: Spacing.two, lineHeight: 18 },
+  heading: { color: Brand.cream, fontSize: 20, fontWeight: "800", marginTop: Spacing.four, marginBottom: Spacing.two },
+  car: { color: Brand.cream, fontSize: 17, fontWeight: "800" }, filters: { marginVertical: Spacing.three },
+  hint: { color: Brand.muted, fontSize: 12, lineHeight: 18, marginBottom: Spacing.three }, footer: { gap: Spacing.two, paddingTop: Spacing.two },
 });
