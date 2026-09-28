@@ -1,7 +1,6 @@
--- Approved Cubd baseline candidate. NOT deployed and NOT a reset script.
--- Run only on an empty application schema in a disposable Supabase Cloud project.
+-- Cubd V1 application schema captured from verified DEV dbehyovkurbuvdccbige.
+-- Apply only through migration tooling to a fresh Supabase project.
 -- Supabase supplies auth.users, auth.uid(), Storage and API roles.
--- Keep outside migrations until hosted verification and explicit cutover approval.
 begin;
 set local search_path = public, pg_catalog;
 set local lock_timeout = '5s';
@@ -227,6 +226,8 @@ $$;
 
 revoke all on function public.profile_drive_stats(uuid) from public;
 revoke all on function public.profile_drive_page(uuid, integer, date, timestamptz, uuid, text, integer) from public;
+revoke all on function public.profile_drive_stats(uuid) from service_role;
+revoke all on function public.profile_drive_page(uuid, integer, date, timestamptz, uuid, text, integer) from service_role;
 grant execute on function public.profile_drive_stats(uuid) to anon, authenticated;
 grant execute on function public.profile_drive_page(uuid, integer, date, timestamptz, uuid, text, integer) to anon, authenticated;
 

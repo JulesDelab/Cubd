@@ -174,11 +174,9 @@ Anything outside the core loop is explicitly postponed.
 
 **Where:** Supabase Dashboard → SQL Editor
 
-Implementation: `supabase/baseline.sql` is a consolidated candidate for an empty Supabase application schema. It preserves the five-table/application contracts, enforces integer 0–10 ratings and allowed statuses, and adds explicit permissions and server-managed timestamps. The user verified an earlier candidate's creation, database constraints, authentication rules, and profile history on a disposable Supabase Cloud project. The candidate has not been run as a whole on DEV. The six older migrations are historical in Git and have been retired from the active local migration folder. A reviewed migration capture from the verified DEV dashboard schema will become the single reproducible V1 schema record; see [README](../README.md#database). Gates 2–3 remain open pending schema capture and remaining native acceptance.
+Implementation: [20260928203003_cubd_v1.sql](../supabase/migrations/20260928203003_cubd_v1.sql) is the single active V1 application-schema migration. It was captured from DEV, curated to include the Storage bucket row, and replayed in Docker. Earlier migrations, the baseline candidate, and inspection snapshots remain in Git history. The migration records application objects; Supabase platform default privileges and its RLS event trigger are managed separately.
 
-User-provided read-only DEV inventory (project `dbehyovkurbuvdccbige`, 2026-09-28) matched the then-current candidate's five tables, foreign keys, rating/status/username checks, indexes, RLS policies, client column grants, Auth/profile-history/timestamp functions and triggers, and public `drive-photos` bucket with its four owner-folder policies, except for `drives_photo_owner_path`. A separate read-only count found two drives, no photo references, and no incompatible paths. After the user added the constraint in the DEV SQL Editor, a read-only catalog query returned its expected definition with `convalidated = true`. The earlier inventory reported no `supabase_migrations.schema_migrations` table, so the six local migrations were not a recorded DEV deployment history. The candidate now also includes an ID insert grant missing from that earlier inventory; a later read-only DEV check confirmed it is effective without granting ID updates, anonymous ID inserts, or whole-table insert access.
-
-The user reported PASS from the four transactional DEV SQL assertion files (`database-baseline.sql`, `account-auth.sql`, `profile-history.sql`, and `permissions.sql`). Each file ends with `rollback;`; these results check database rules under fixture roles, not real Auth/Data API sessions. The DEV Storage API suite passed with two ordinary users: owner upload/replacement/deletion, public download, cross-user and anonymous rejection, MIME/size limits, and cleanup. The first Data API check stopped at owner insert without reporting the server error, so its cause was not confirmed. A subsequent run passed explicit-ID owner insert, public reads, cross-user update/delete rejection, impersonation, ownership transfer, foreign photo path and admin escalation rejection, owner update, and cleanup. The later read-only grant check returned the expected `true, false, false, false` for authenticated ID insert, authenticated ID update, anonymous ID insert, and authenticated whole-table insert. The local candidate and revised SQL permission check cover explicit-ID insertion; the revised SQL file has not yet been rerun on DEV. Explicit-project TypeScript generation from DEV was byte-for-byte identical to `src/types/database.ts`. A user saved a GR86 drive with a photo through the web app; an independent signed-out API read found that row and downloaded the referenced JPEG from the owner's Storage folder. The user confirmed the photo still displayed after a profile reload. Docker-backed read-only diff captured the five app tables, constraints, Auth trigger, RLS, grants, and Storage object policies locally; it omits the bucket row and includes Supabase platform default privileges and an event trigger that need review. No DEV migration versions are recorded. Native acceptance and migration capture remain unverified.
+On 2026-09-28, the DEV inventory confirmed the five tables, foreign keys, rating/status/username and owner photo-path checks, indexes, RLS, grants, functions/triggers, and `drive-photos` policies. The user reported PASS for the four transactional SQL suites, the two-user Storage API suite, and the Data API owner-isolation suite. A personal web-app drive with a photo was read back through signed-out database and Storage requests, and the photo remained visible after reload. DEV-generated TypeScript types matched `src/types/database.ts` byte for byte. Native acceptance remains open.
 
 ### Initial structure
 
@@ -194,13 +192,14 @@ manufacturers
           └── drives
 ```
 
-Likely initial application tables:
+Application tables:
 
 ```text
 profiles
 manufacturers
 cars
 drives
+car_suggestions
 ```
 
 ### Car structure
@@ -241,10 +240,11 @@ looks
 fuel_economy
 
 review
-photo
+photo_path
 ownership_status
 
 created_at
+updated_at
 ```
 
 RPM is derived from the six category ratings.
@@ -263,23 +263,23 @@ The user's ID comes from Supabase Auth.
 
 ### Car suggestions
 
-Users need a way to suggest missing cars.
-
-The exact implementation can be decided during database/UI development.
-
-Possible structure:
+Users suggest missing cars through the existing table:
 
 ```text
 car_suggestions
 ----------------
 id
 user_id
-suggestion
+manufacturer
+model
+year
+trim
+notes
 created_at
 status
 ```
 
-This should only be added if needed for the simplest V1 implementation.
+Suggestions start pending; only an admin can approve or reject them.
 
 ### Gate passes when
 
@@ -312,7 +312,7 @@ Approved baseline permissions:
 
 Only trusted administration assigns admin status. Clients cannot change ownership IDs, creation/update timestamps, or database structure/maintenance settings. The app supplies a random drive UUID for retry and photo-reference safety; the UUID is an identifier, not an authorization token. Its insert grant is limited to that column, owner-only RLS checks the new row, the primary key rejects collisions, and clients have no `UPDATE` grant on `drives.id`. Approval changes suggestion status only; catalog creation is explicit. Catalog foreign keys block deletion while cars/manufacturers are referenced, including favorites. Favorites may use the same car in both slots. Account deletion is a trusted cleanup process: remove photos through Storage, remove dependent application records, then delete the Auth account; it is not implemented by cascading database deletes. Drive deletion also needs application photo cleanup. The service role has application CRUD access and never ships in the client.
 
-The candidate has SQL tests for grants, owner isolation, catalog administration, moderation, and timestamps. On DEV, the user reported PASS from the earlier SQL permission suite, Storage API ownership/upload/replace/delete suite, and live Data API owner-isolation suite. The `drives.photo_path` owner-folder constraint was confirmed present and validated, and its SQL test passed. A web app save was independently read back with a downloadable photo object, and the user confirmed the photo remained visible after reload. The revised SQL grant assertion and native acceptance remain unverified. Full Gate 3 acceptance remains open.
+DEV access acceptance passed by user report: transactional SQL tests, a two-user Storage API suite, and a live Data API suite checked owner writes, public reads, cross-user rejection, ownership transfer, admin escalation, and photo paths. A read-only grant query confirmed signed-in users can insert drive IDs but cannot update them, while anonymous users cannot insert them. The web save and photo read-back passed. Native photo behavior and deletion cleanup are tracked under the later application gates.
 
 ### Intended V1 visibility
 
