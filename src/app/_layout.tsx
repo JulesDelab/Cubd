@@ -20,7 +20,7 @@ function Navigation() {
       <Stack.Screen name="login" /><Stack.Screen name="signup" /><Stack.Screen name="check-email" /><Stack.Screen name="forgot-password" />
     </Stack.Protected>
     <Stack.Protected guard={signedIn}>
-      <Stack.Screen name="index" /><Stack.Screen name="profile/[userId]" />
+      <Stack.Screen name="index" /><Stack.Screen name="profile/[userId]" /><Stack.Screen name="drive/new" />
     </Stack.Protected>
     <Stack.Protected guard={auth.recovering && Boolean(auth.session)}><Stack.Screen name="reset-password" /></Stack.Protected>
     <Stack.Screen name="auth/callback" />

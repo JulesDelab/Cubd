@@ -1,6 +1,7 @@
 -- Run the whole script in the hosted Supabase SQL Editor as postgres.
 -- Read-only inventory, not a migration or complete schema dump.
--- Requires the existing Cubd tables and Supabase migration history.
+-- Requires the existing Cubd tables. Inspect migration rows separately if
+-- supabase_migrations.schema_migrations exists; a new DEV may not have it.
 -- Returns metadata and counts, not individual account or review records.
 -- Check custom function definitions for embedded secrets before sharing.
 -- NULL ACLs mean PostgreSQL defaults, not necessarily no access.
@@ -9,10 +10,7 @@ set local search_path = pg_catalog, public;
 set local statement_timeout = '30s';
 
 select jsonb_build_object(
-  'migration_history', (
-    select coalesce(jsonb_agg(to_jsonb(m) order by m.version), '[]'::jsonb)
-    from (select version, name from supabase_migrations.schema_migrations) m
-  ),
+  'migration_history_table_present', to_regclass('supabase_migrations.schema_migrations') is not null,
   'columns', (
     select coalesce(jsonb_agg(to_jsonb(c) order by c.table_name, c.position), '[]'::jsonb)
     from (
@@ -109,9 +107,15 @@ select jsonb_build_object(
     )),
     'drives_with_invalid_ownership', (select count(*) from public.drives
       where ownership_status is null or ownership_status not in ('owned', 'borrowed', 'rented', 'test_drive', 'other')),
+    'drives_with_non_owner_photo_path', (select count(*) from public.drives
+      where photo_path is not null and photo_path !~
+        ('^drive-photos/' || user_id::text || '/[A-Za-z0-9][A-Za-z0-9._-]*$')),
     'suggestions_with_invalid_status', (select count(*) from public.car_suggestions
       where status is null or status not in ('pending', 'approved', 'rejected'))
   )
 ) as inventory;
 
 rollback;
+
+-- If migration_history_table_present is true, run this separate read-only query:
+-- select version, name from supabase_migrations.schema_migrations order by version;

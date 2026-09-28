@@ -4,7 +4,7 @@ const { execFileSync } = require('node:child_process');
 const { formatDate } = require('../src/lib/utils.ts');
 const { calculateRPM } = require('../src/lib/rpm.ts');
 const { validateRatings, RATING_CATEGORIES } = require('../src/types/rating.ts');
-const { mapDrive, mapCarSuggestion } = require('../src/lib/adapters.ts');
+const { mapCar, mapDrive, mapCarSuggestion } = require('../src/lib/adapters.ts');
 const { summarizeProfile, resolveFavorite } = require('../src/lib/profile.ts');
 const { fakeDriveRows, fakeDrives, fakeCars, fakeProfile } = require('../src/data/fakeData.ts');
 const ratings = (value) => Object.fromEntries(RATING_CATEGORIES.map((category) => [category, value]));
@@ -68,6 +68,13 @@ test('adapters preserve model fields, optional values, and derive RPM from ratin
   assert.equal(drive.ratings.handling, 10);
   assert.equal(fakeProfile.favoriteDailyId, fakeCars[0].id);
   assert.equal(Object.hasOwn(drive, 'user_id'), false);
+});
+
+test('catalog adapter rejects malformed joined cars at the network boundary', () => {
+  const car = fakeDriveRows[0].car;
+  assert.throws(() => mapCar({ ...car, manufacturer: null }), /Invalid catalog car/);
+  assert.throws(() => mapCar({ ...car, year: -1 }), /Invalid catalog car/);
+  assert.throws(() => mapCar({ ...car, model: '' }), /Invalid catalog car/);
 });
 
 test('all allowed ownership and suggestion statuses are accepted; others rejected', () => {

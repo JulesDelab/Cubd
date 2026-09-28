@@ -15,6 +15,11 @@ function parseStatus<T extends string>(value: string, allowed: readonly T[]): T 
 }
 
 export function mapCar(row: CarRow): Car {
+  if (!row || typeof row.id !== "string" || typeof row.manufacturer_id !== "string" ||
+    typeof row.model !== "string" || !row.model.trim() || !Number.isInteger(row.year) ||
+    row.year < 1 || !row.manufacturer || typeof row.manufacturer.name !== "string" ||
+    !row.manufacturer.name.trim() || (row.generation !== null && typeof row.generation !== "string") ||
+    (row.trim !== null && typeof row.trim !== "string")) throw new Error("Invalid catalog car");
   return { id: row.id, manufacturerId: row.manufacturer_id, manufacturerName: row.manufacturer.name,
     model: row.model, generation: row.generation, year: row.year, trim: row.trim };
 }

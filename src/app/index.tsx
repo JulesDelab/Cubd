@@ -11,18 +11,15 @@ import { MAX_RPM, REDLINE_RPM } from "../lib/rpm";
 import type { Profile } from "../types/profile";
 // app/index.tsx
 
-import { useMemo, useState } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 import {
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 
-import { fakeCars } from "../data/fakeData";
 
 import { formatDate } from "../lib/utils";
 
@@ -78,7 +75,6 @@ export default function HomePage() {
 
 function HomeContent({ profile, drives, cars, stats }: AccountData & { profile: Profile }) {
   const screenFocus = useScreenFocus();
-  const [search, setSearch] = useState("");
 
   const summary = { ...stats, history: drives };
 
@@ -89,31 +85,14 @@ function HomeContent({ profile, drives, cars, stats }: AccountData & { profile: 
     blurBeforeNavigation();
     router.push({ pathname: "/profile/[userId]", params: { userId: profile.userId } });
   };
+  const openDrive = () => {
+    blurBeforeNavigation();
+    router.push("/drive/new");
+  };
 
   const isRedline = averageRPM >= REDLINE_RPM;
   const needleAngle =
     START_ANGLE + Math.min(1, averageRPM / MAX_RPM) * SWEEP;
-
-  const searchResults = useMemo(() => {
-    const query = search.trim().toLowerCase();
-
-    if (!query) return [];
-
-    return fakeCars.filter((car) => {
-      const searchable = [
-        car.manufacturerName,
-        car.model,
-        car.year,
-        car.trim,
-        car.generation,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-
-      return searchable.includes(query);
-    });
-  }, [search]);
 
   return (
     <SafeAreaView {...screenFocus} style={styles.safeArea}>
@@ -270,58 +249,17 @@ function HomeContent({ profile, drives, cars, stats }: AccountData & { profile: 
             </Text>
           </View>
 
-          <Text style={styles.driveDetails}>Demo catalog · drive logging is coming next</Text>
-          <View style={styles.searchContainer}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Search registered cars and log a drive" onPress={openDrive} style={styles.searchContainer}>
             <Text style={styles.searchIcon}>⌕</Text>
-
-            <TextInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Search cars..."
-              placeholderTextColor="#6E7A96"
-              style={styles.searchInput}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-          </View>
-
-          {searchResults.length > 0 && (
-            <View style={styles.searchResults}>
-              {searchResults.map((car) => (
-                <Pressable
-                  key={car.id}
-                  style={styles.searchResult}
-                  onPress={() => {
-                    setSearch("");
-                    // Later:
-                    // router.push(`/car/${car.id}`);
-                  }}
-                >
-                  <View>
-                    <Text style={styles.searchResultTitle}>
-                      {car.manufacturerName} {car.model}
-                    </Text>
-
-                    <Text style={styles.searchResultSubtitle}>
-                      {car.year}
-                      {car.trim ? ` · ${car.trim}` : ""}
-                    </Text>
-                  </View>
-
-                  <Text style={styles.chevron}>›</Text>
-                </Pressable>
-              ))}
-            </View>
-          )}
+            <Text style={styles.searchInput}>Search registered cars...</Text>
+          </Pressable>
         </View>
 
         {/* Quick action */}
         <Pressable
           style={styles.primaryButton}
-          onPress={() => {
-            // Later:
-            // router.push("/search");
-          }}
+          onPress={openDrive}
+          accessibilityRole="button"
         >
           <MartiniStripe vertical style={styles.primaryButtonStripe} />
 
@@ -705,42 +643,6 @@ const styles = StyleSheet.create({
     flex: 1,
     color: MARTINI.cream,
     fontSize: 16,
-  },
-
-  searchResults: {
-    marginTop: 8,
-    borderRadius: 16,
-    backgroundColor: "#0F1626",
-    borderWidth: 1,
-    borderColor: "#1C2740",
-    overflow: "hidden",
-  },
-
-  searchResult: {
-    paddingHorizontal: 16,
-    paddingVertical: 15,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    borderBottomWidth: 1,
-    borderBottomColor: "#1C2740",
-  },
-
-  searchResultTitle: {
-    color: MARTINI.cream,
-    fontSize: 15,
-    fontWeight: "700",
-  },
-
-  searchResultSubtitle: {
-    color: "#7C8AA5",
-    fontSize: 12,
-    marginTop: 3,
-  },
-
-  chevron: {
-    color: MARTINI.azure,
-    fontSize: 25,
   },
 
   primaryButton: {

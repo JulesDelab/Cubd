@@ -29,3 +29,7 @@ export type Ratings = {
   looks: number;
   fuel_economy: number;
 };
+
+export function hasCompleteRatings(ratings: Partial<Ratings>): ratings is Ratings {
+  return validateRatings(ratings).length === 0;
+}

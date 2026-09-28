@@ -1,4 +1,4 @@
-// Until the upload flow is implemented, accept a public HTTPS URL or bucket/object reference.
+// New uploads store a bucket/object reference; older public HTTPS references remain readable.
 export function drivePhotoUrl(reference: string | null, supabaseUrl: string | undefined): string | null {
   if (!reference) return null;
   try {
