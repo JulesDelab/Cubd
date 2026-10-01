@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { loadAccount, loadDrivePage, type AccountData } from "../lib/account";
 import { appendDrivePage, INITIAL_HISTORY_SIZE, MORE_HISTORY_SIZE, type HistoryFilters } from "../lib/drive-history";
 import { useAuth } from "./use-auth";
+import type { FavoriteIds } from "../lib/favorites";
+import type { Car } from "../types/car";
 
 type AccountResult = { identity: string; data: AccountData | null; error: boolean; loadingMore: boolean; moreError: boolean };
 const empty = { data: null, error: false, loadingMore: false, moreError: false };
@@ -46,5 +48,12 @@ export function useAccount(userId: string, initialSize = INITIAL_HISTORY_SIZE, f
       if (!request.controller.signal.aborted) setResult(previous => ({ ...previous, loadingMore: false, moreError: true }));
     } finally { request.loadingMore = false; }
   };
-  return { ...current, loading: !current.data && !current.error, loadMore, retry: () => setAttempt(value => value + 1) };
+  const retry = useCallback(() => setAttempt(value => value + 1), []);
+  const applyFavorites = (favorites: FavoriteIds, car: Car | null) => {
+    setResult(previous => previous.identity !== identity || !previous.data?.profile ? previous : {
+      ...previous, data: { ...previous.data, profile: { ...previous.data.profile, ...favorites },
+        cars: car ? [...previous.data.cars.filter(entry => entry.id !== car.id), car] : previous.data.cars },
+    });
+  };
+  return { ...current, loading: !current.data && !current.error, loadMore, retry, applyFavorites };
 }

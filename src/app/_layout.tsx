@@ -21,6 +21,7 @@ function Navigation() {
     </Stack.Protected>
     <Stack.Protected guard={signedIn}>
       <Stack.Screen name="index" /><Stack.Screen name="profile/[userId]" /><Stack.Screen name="drive/new" />
+      <Stack.Screen name="car/search" /><Stack.Screen name="car/suggest" /><Stack.Screen name="car/[carId]" />
     </Stack.Protected>
     <Stack.Protected guard={auth.recovering && Boolean(auth.session)}><Stack.Screen name="reset-password" /></Stack.Protected>
     <Stack.Screen name="auth/callback" />

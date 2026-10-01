@@ -7,12 +7,14 @@ import { useAccount } from "../../hooks/use-account";
 import { AccountState, LogoutButton } from "../../components/account-state";
 import { AuthButton, AuthField, AuthMessage } from "../../components/auth-ui";
 import { DriveHistoryCard } from "../../components/drive-history-card";
+import { FavoritePicker } from "../../components/favorite-picker";
 import { Brand } from "../../constants/brand";
 import { MaxContentWidth, Spacing } from "../../constants/theme";
 import { resolveFavorite } from "../../lib/profile";
 import { INITIAL_HISTORY_SIZE, type HistoryFilters } from "../../lib/drive-history";
 import { formatRPM } from "../../lib/utils";
 import type { Drive } from "../../types/drive";
+import type { FavoriteSlot } from "../../lib/favorites";
 import { blurBeforeNavigation, useScreenFocus } from "../../hooks/use-screen-focus";
 
 export default function ProfilePage() {
@@ -29,6 +31,8 @@ function ProfileContent({ userId }: { userId: string }) {
   const [filterError, setFilterError] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [favoriteSlot, setFavoriteSlot] = useState<FavoriteSlot | null>(null);
+  const [favoriteMessage, setFavoriteMessage] = useState<string | null>(null);
   const list = useRef<FlatList<Drive>>(null);
   const account = useAccount(userId, INITIAL_HISTORY_SIZE, filters);
   const data = account.data;
@@ -76,14 +80,17 @@ function ProfileContent({ userId }: { userId: string }) {
         <Text style={styles.note}>Average uses the latest experience with each car across the full history.</Text>
         <Text accessibilityRole="header" style={styles.heading}>Favorites</Text>
         <View style={styles.row}>
-          {([["DAILY", profile.favoriteDailyId], ["FUN", profile.favoriteFunId]] as const).map(([label, id]) => {
+          {([["daily", profile.favoriteDailyId], ["fun", profile.favoriteFunId]] as const).map(([slot, id]) => {
             const favorite = resolveFavorite(id, data.cars);
-            return <View key={label} style={styles.stat}><Text style={styles.eyebrow}>{label}</Text>
+            return <View key={slot} style={styles.stat}><Text style={styles.eyebrow}>{slot.toUpperCase()}</Text>
               <Text style={styles.car}>{favorite.title}</Text>
               {!!favorite.details && <Text style={styles.muted}>{favorite.details}</Text>}
+              {userId === user?.id && <AuthButton title={`${id ? "Change" : "Choose"} ${slot}`} secondary
+                onPress={() => { setFavoriteMessage(null); setFavoriteSlot(slot); }} />}
             </View>;
           })}
         </View>
+        {favoriteMessage && <AuthMessage>{favoriteMessage}</AuthMessage>}
         <Text accessibilityRole="header" style={styles.heading}>Drive history</Text>
         <Text style={styles.note}>{data.stats.totalDrives} {data.stats.totalDrives === 1 ? "drive" : "drives"} in total · newest first</Text>
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: showFilters }} aria-expanded={showFilters} onPress={() => setShowFilters(value => !value)} style={styles.back}>
@@ -108,12 +115,22 @@ function ProfileContent({ userId }: { userId: string }) {
         {data.nextCursor ? <AuthButton title={account.moreError ? "Retry loading older drives" : "Show more"} busy={account.loadingMore} onPress={() => void account.loadMore()} />
           : data.drives.length > 0 && <Text style={styles.muted}>{filtered ? "All matching drives shown." : "You're all caught up."}</Text>}
       </View>}
-      renderItem={({ item }) => <DriveHistoryCard drive={item} expanded={expanded.has(item.id)} onToggle={() => setExpanded(previous => {
+      renderItem={({ item }) => <DriveHistoryCard drive={item} expanded={expanded.has(item.id)} onOpenCar={() => {
+        blurBeforeNavigation(); router.push({ pathname: "/car/[carId]", params: { carId: item.carId } });
+      }} onToggle={() => setExpanded(previous => {
         const next = new Set(previous);
         if (next.has(item.id)) next.delete(item.id); else next.add(item.id);
         return next;
       })} />}
     />
+    {favoriteSlot && userId === user?.id && <FavoritePicker key={favoriteSlot} userId={userId} slot={favoriteSlot}
+      currentId={favoriteSlot === "daily" ? profile.favoriteDailyId : profile.favoriteFunId}
+      currentCar={data.cars.find(car => car.id === (favoriteSlot === "daily" ? profile.favoriteDailyId : profile.favoriteFunId)) ?? null}
+      onClose={() => setFavoriteSlot(null)} onSaved={(favorites, car) => {
+        account.applyFavorites(favorites, car);
+        setFavoriteMessage(`Favorite ${favoriteSlot} ${car ? "saved" : "cleared"}.`);
+        setFavoriteSlot(null);
+      }} />}
   </SafeAreaView>;
 }
 

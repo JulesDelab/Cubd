@@ -249,7 +249,7 @@ updated_at
 
 RPM is derived from the six category ratings.
 
-Drive RPM is calculated from ratings in the application and profile queries, not stored. Car-page aggregate semantics remain a separate decision.
+Drive RPM is calculated from ratings in the application and profile queries, not stored. A car's public aggregate RPM averages the rounded RPM of each driver's latest drive of that car. "Latest" uses driven date descending, creation time descending, then ID ascending. Repeated drives remain visible, but each driver contributes once. An empty car has no aggregate RPM.
 
 ### IDs
 
@@ -525,7 +525,7 @@ BMW 330i
 
 The user should be able to identify the correct model/year/trim quickly.
 
-Implementation: Home now opens a real catalog search in the new drive form. Results come from the `cars` and `manufacturers` tables, and a drive can only be saved with a selected catalog car. Search behavior on a populated native build and the missing-car suggestion interface still need acceptance testing.
+Implementation: Home and the new drive form search the real catalog through the `cars` and `manufacturers` tables; a drive can only be saved with a selected catalog car. Both searches link to a signed-in missing-car form. It submits manufacturer and model with optional year, trim, and notes to `car_suggestions`; the database starts each submission as pending for admin review. Search behavior and suggestion submission on a populated native build still need acceptance testing.
 
 ### Gate passes when
 
@@ -637,6 +637,10 @@ review...
 
 Because V1 reviews and ratings are public, users can view other users' experiences.
 
+Implementation: the home search opens a catalog search screen; selecting an exact car opens its public page. Home recent drives and profile history also link to it. The page shows the car identity, the defined community RPM, driver and drive counts, and paginated public drives with ratings, optional reviews/photos, and links to driver profiles. Aggregate data comes from all of that car's drives in batches, independent of the visible review page. It is query-derived rather than stored; this client-side full scan should move to a server aggregate if volume grows. The page has an explicit refresh action for drives added elsewhere.
+
+TypeScript and web export pass. Live car-page reads, pagination, and Android/iOS interactions still need acceptance testing; the web export alone does not pass this gate.
+
 Social interactions are not included yet.
 
 ### Gate passes when
@@ -687,6 +691,8 @@ Verified on web: expansion, 10 → 30 → 35 loading, combined car/year filters,
 ### Gate passes when
 
 A user's profile automatically reflects their driving history and displays their two favorite cars.
+
+Implementation: owners can choose, change, or clear each favorite from their profile using exact catalog search. Each save updates only its slot, checks the database response, and refreshes the displayed profile without resetting history. Home reloads when revisited. Both slots may use the same catalog car; a logged drive is not required. Other profiles remain read-only. Failed searches offer retry; failed saves retain the selection. Live favorite persistence/access checks and Android/iOS interaction acceptance remain open.
 
 ---
 

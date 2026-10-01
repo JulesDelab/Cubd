@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import * as Crypto from "expo-crypto";
 import * as ImagePicker from "expo-image-picker";
 import { useEffect, useRef, useState } from "react";
@@ -9,6 +9,7 @@ import { MaxContentWidth, Spacing } from "../../constants/theme";
 import { useAuth } from "../../hooks/use-auth";
 import { blurBeforeNavigation, useScreenFocus } from "../../hooks/use-screen-focus";
 import { carDetails, carTitle, searchRegisteredCars } from "../../lib/catalog";
+import { loadCar } from "../../lib/car-page";
 import { squareDrivePhoto, type DrivePhoto } from "../../lib/drive-image";
 import { saveDrive } from "../../lib/drive-write";
 import { calculateRPM, MAX_RPM, REDLINE_RPM } from "../../lib/rpm";
@@ -29,6 +30,7 @@ function localToday(): string {
 }
 
 export default function NewDrivePage() {
+  const { carId } = useLocalSearchParams<{ carId?: string }>();
   const screenFocus = useScreenFocus();
   const { user } = useAuth();
   const [search, setSearch] = useState("");
@@ -37,6 +39,10 @@ export default function NewDrivePage() {
   const [searchError, setSearchError] = useState(false);
   const [retry, setRetry] = useState(0);
   const [car, setCar] = useState<Car | null>(null);
+  const [ignoreRouteCar, setIgnoreRouteCar] = useState(false);
+  const [carLookupBusy, setCarLookupBusy] = useState(false);
+  const [carLookupError, setCarLookupError] = useState(false);
+  const [carLookupAttempt, setCarLookupAttempt] = useState(0);
   const [dateDriven, setDateDriven] = useState(localToday);
   const [status, setStatus] = useState<OwnershipStatus | null>(null);
   const [ratings, setRatings] = useState<Partial<Ratings>>({});
@@ -48,6 +54,19 @@ export default function NewDrivePage() {
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [driveId] = useState(() => Crypto.randomUUID());
+
+  useEffect(() => {
+    if (!carId || car || ignoreRouteCar) return;
+    const controller = new AbortController();
+    setCarLookupBusy(true); setCarLookupError(false);
+    void loadCar(carId, controller.signal).then(found => {
+      if (!controller.signal.aborted) {
+        if (found) setCar(found); else setCarLookupError(true);
+      }
+    }).catch(() => { if (!controller.signal.aborted) setCarLookupError(true); })
+      .finally(() => { if (!controller.signal.aborted) setCarLookupBusy(false); });
+    return () => controller.abort();
+  }, [carId, car, ignoreRouteCar, carLookupAttempt]);
 
   useEffect(() => {
     const term = search.trim();
@@ -73,6 +92,7 @@ export default function NewDrivePage() {
     blurBeforeNavigation();
     if (router.canGoBack()) router.back(); else router.replace("/");
   };
+  const suggestCar = () => { blurBeforeNavigation(); router.push("/car/suggest"); };
   const selectPhoto = async (source: "camera" | "library") => {
     if (photoBusy || savingRef.current) return;
     setPhotoError(null);
@@ -110,7 +130,8 @@ export default function NewDrivePage() {
     try {
       await saveDrive({ driveId, userId: user.id, carId: car.id, dateDriven, ratings, ownershipStatus: status, review, photo });
       blurBeforeNavigation();
-      router.replace({ pathname: "/profile/[userId]", params: { userId: user.id } });
+      if (carId) router.replace({ pathname: "/car/[carId]", params: { carId: car.id } });
+      else router.replace({ pathname: "/profile/[userId]", params: { userId: user.id } });
     } catch {
       setSaveError("Drive could not be saved. Check your connection and try again. Your entries are still here.");
     } finally { savingRef.current = false; setSaving(false); }
@@ -127,8 +148,11 @@ export default function NewDrivePage() {
 
         <View style={styles.card}>
           <SectionHeader number="01" title="The car" detail="Choose an official catalog entry" />
+          {carLookupBusy && <View style={styles.feedback}><ActivityIndicator color={Brand.azure} /><Text style={styles.muted}>Loading selected car…</Text></View>}
+          {carLookupError && <View style={styles.feedback}><Text accessibilityRole="alert" style={styles.error}>Selected car unavailable. Search for a car or retry.</Text>
+            <Pressable accessibilityRole="button" onPress={() => setCarLookupAttempt(value => value + 1)}><Text style={styles.link}>Retry</Text></Pressable></View>}
           {car ? <View style={styles.selectedCar}><View><Text style={styles.carTitle}>{carTitle(car)}</Text><Text style={styles.carDetail}>{carDetails(car)}</Text></View>
-            <Pressable accessibilityRole="button" accessibilityLabel="Change selected car" onPress={() => { setCar(null); setSearch(""); }} style={styles.smallButton}><Text style={styles.smallButtonText}>Change</Text></Pressable></View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Change selected car" onPress={() => { setIgnoreRouteCar(true); setCar(null); setSearch(""); }} style={styles.smallButton}><Text style={styles.smallButtonText}>Change</Text></Pressable></View>
             : <><TextInput accessibilityLabel="Search registered cars" value={search} onChangeText={setSearch} placeholder="Manufacturer, model, year or trim"
               placeholderTextColor={Brand.muted} style={styles.input} autoCorrect={false} returnKeyType="search" />
               {searching && <View style={styles.feedback}><ActivityIndicator color={Brand.azure} /><Text style={styles.muted}>Searching catalog…</Text></View>}
@@ -139,7 +163,10 @@ export default function NewDrivePage() {
                 onPress={() => { setCar(item); setSearch(""); }} style={styles.result}>
                 <View><Text style={styles.carTitle}>{carTitle(item)}</Text><Text style={styles.carDetail}>{carDetails(item)}</Text></View><Text style={styles.chevron}>›</Text>
               </Pressable>)}
-              <Text style={styles.hint}>Only registered cars can be logged. Missing cars need catalog approval first.</Text></>}
+              <Text style={styles.hint}>Only registered cars can be logged. Missing cars need catalog approval first.</Text>
+              <Pressable accessibilityRole="button" onPress={suggestCar} style={styles.smallButton}>
+                <Text style={styles.smallButtonText}>Can't find your car? Suggest it →</Text>
+              </Pressable></>}
         </View>
 
         <View style={styles.card}>
@@ -185,7 +212,7 @@ export default function NewDrivePage() {
         <Pressable accessibilityRole="button" accessibilityState={{ disabled: saving || photoBusy, busy: saving }} disabled={saving || photoBusy}
           onPress={() => void submit()} style={[styles.saveButton, (saving || photoBusy) && styles.disabled]}>
           {saving && <ActivityIndicator color={Brand.navyDeep} />}<Text style={styles.saveText}>{saving ? "Saving drive…" : "Save drive  →"}</Text></Pressable>
-        <Text style={styles.footer}>Your drive will appear on your public profile after it is saved.</Text>
+        <Text style={styles.footer}>Your drive will appear on this car’s public page and your profile after it is saved.</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   </SafeAreaView>;

@@ -8,23 +8,32 @@ import { formatDate, formatRPM } from "../lib/utils";
 import type { Drive } from "../types/drive";
 import { RATING_CATEGORIES } from "../types/rating";
 
-export function DriveHistoryCard({ drive, expanded, onToggle }: { drive: Drive; expanded: boolean; onToggle: () => void }) {
+export function DriveHistoryCard({ drive, expanded, onToggle, driverName, onOpenCar, onOpenDriver }: {
+  drive: Drive; expanded: boolean; onToggle: () => void; driverName?: string; onOpenCar?: () => void; onOpenDriver?: () => void;
+}) {
   const title = `${drive.car.manufacturerName} ${drive.car.model}`;
   const photo = drivePhotoUrl(drive.photoPath, process.env.EXPO_PUBLIC_SUPABASE_URL);
   return <View style={styles.card}>
     <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded }} aria-expanded={expanded}
-      accessibilityLabel={`${title}, ${drive.car.year}, ${drive.car.trim ?? ""}, ${formatDate(drive.dateDriven)}, ${formatRPM(drive.rpm)}`}
+      accessibilityLabel={`${driverName ? `${driverName}, ` : ""}${title}, ${drive.car.year}, ${drive.car.trim ?? ""}, ${formatDate(drive.dateDriven)}, ${formatRPM(drive.rpm)}`}
       accessibilityHint={expanded ? "Collapse drive details" : "Expand ratings, review, usage and photo"}
       style={({ pressed }) => [styles.summary, pressed && styles.pressed]}>
       <DrivePhoto key={`small:${photo}`} url={photo} hasReference={!!drive.photoPath} title={title} />
       <View style={styles.description}>
-        <Text style={styles.title}>{title}</Text>
+        <Text style={styles.title}>{driverName ?? title}</Text>
+        {driverName && <Text style={styles.muted}>{title}</Text>}
         <Text style={styles.muted}>{[drive.car.year, drive.car.generation, drive.car.trim].filter(Boolean).join(" · ")}</Text>
         <Text style={styles.muted}>{formatDate(drive.dateDriven)}</Text>
         <View style={styles.scoreRow}><Text style={styles.rpm}>{formatRPM(drive.rpm)}</Text>
           <Text style={styles.toggle}>{expanded ? "Less ▴" : "Details ▾"}</Text></View>
       </View>
     </Pressable>
+    {onOpenCar && <Pressable accessibilityRole="button" accessibilityLabel={`View ${title} car page`} onPress={onOpenCar} style={styles.carLink}>
+      <Text style={styles.toggle}>View car page ›</Text>
+    </Pressable>}
+    {onOpenDriver && <Pressable accessibilityRole="button" accessibilityLabel={`View ${driverName ?? "driver"} profile`} onPress={onOpenDriver} style={styles.carLink}>
+      <Text style={styles.toggle}>View driver profile ›</Text>
+    </Pressable>}
     {expanded && <View style={styles.details}>
       <Text style={styles.muted}>Usage: {drive.ownershipStatus.replace(/_/g, " ")}</Text>
       <Text style={styles.explanation}>RPM summarizes these six equally weighted ratings.</Text>
@@ -65,6 +74,7 @@ const styles = StyleSheet.create({
   placeholder: { backgroundColor: Brand.background, alignItems: "center", justifyContent: "center", padding: Spacing.one },
   photoText: { color: Brand.muted, fontSize: 11, textAlign: "center" }, retry: { minHeight: 48, justifyContent: "center", padding: Spacing.two },
   details: { borderTopWidth: 1, borderTopColor: Brand.border, padding: Spacing.three, gap: Spacing.three },
+  carLink: { minHeight: 44, justifyContent: "center", paddingHorizontal: Spacing.three, borderTopWidth: 1, borderTopColor: Brand.border },
   explanation: { color: Brand.muted, fontSize: 12, lineHeight: 19 }, ratings: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
   rating: { flexGrow: 1, flexBasis: "45%", backgroundColor: Brand.background, borderRadius: 8, padding: Spacing.two, gap: Spacing.one },
   ratingValue: { color: Brand.cream, fontSize: 16, fontWeight: "700" }, review: { color: Brand.cream, fontSize: 15, lineHeight: 23 },

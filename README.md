@@ -88,6 +88,10 @@ node --env-file=.env.supabase-test scripts/test-drive-access-live.cjs --project-
 
 If the test variables are already in the local `.env`, use `--env-file=.env` instead; do not print that file or the saved credentials. A failed cleanup reports the exact test drive ID for inspection. This test does not verify real email delivery, native app session persistence, or the app's photo upload/read-back.
 
+For the missing-car flow, run `node --env-file=.env scripts/test-suggestion-live.cjs --project-ref dbehyovkurbuvdccbige` against the same DEV test accounts. It submits a unique suggestion with a normal user session, checks pending status and access isolation, then removes only its test rows with the test admin key. This verifies the Data API, not the app screen on a device.
+
+For favorites, run `node --env-file=.env scripts/test-favorites-live.cjs --project-ref dbehyovkurbuvdccbige` after approval for DEV test writes. It uses the same two ordinary accounts and public key, checks each slot, same-car selection, clearing, fresh-session/public reads and rejected anonymous/cross-user/admin/invalid-car writes, then restores the original favorite IDs. It needs no admin key, creates no records, and leaves profile update timestamps changed. Run it without simultaneous edits to these test accounts. Native picker and Home refresh still need device acceptance.
+
 ### Future schema changes (after cutover)
 
 Author and verify the change in the DEV dashboard after approval, then capture the change as a reviewed migration with `db pull` as described above. Confirm whether GitHub integration deploys migrations before enabling it; a second deployment mechanism must not replay dashboard changes. Promote to any other environment only through a separate reviewed plan and authorization.

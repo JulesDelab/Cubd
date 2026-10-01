@@ -67,7 +67,7 @@ The following are current code/review conventions, not proof that all product qu
 - Home loads three recent drives; Profile initially loads ten compact, expandable entries and appends twenty via Show more. Keep all history accessible with stable cursors and server-side car/year-driven filters. Full-profile statistics come from separate server queries, never the loaded page. Resolve favorites by ID and handle unset or missing cars.
 - Ownership values are `owned`, `borrowed`, `rented`, `test_drive`, and `other`. Suggestion states are `pending`, `approved`, and `rejected`; reject unknown values at boundaries.
 - Review and photo are optional nullable fields. Without a photo, omit the large image; a small manufacturer-logo fallback is desired only once usage rights are established. Use a neutral fallback until then.
-- Car-page aggregate RPM semantics and stored-versus-query-derived RPM remain implementation decisions to document before introducing them.
+- Car-page aggregate RPM averages the rounded RPM from each driver's latest drive of that car, using driven date, creation time, then ID to break ties. Empty cars have no aggregate. RPM remains query-derived rather than stored.
 
 ## Database and security standards
 

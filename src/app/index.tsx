@@ -1,13 +1,14 @@
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useRef } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AccountState } from "../components/account-state";
+import { RpmCard } from "../components/rpm-card";
 import { Brand } from "../constants/brand";
 import { useAccount } from "../hooks/use-account";
 import { useAuth } from "../hooks/use-auth";
 import { blurBeforeNavigation, useScreenFocus } from "../hooks/use-screen-focus";
 import type { AccountData } from "../lib/account";
 import { resolveFavorite } from "../lib/profile";
-import { MAX_RPM, REDLINE_RPM } from "../lib/rpm";
 import type { Profile } from "../types/profile";
 // app/index.tsx
 
@@ -25,31 +26,6 @@ import { formatDate } from "../lib/utils";
 
 // Martini Racing livery
 const MARTINI = Brand;
-
-// Circular tachometer geometry
-const GAUGE_SIZE = 230;
-const GAUGE_RADIUS = GAUGE_SIZE / 2;
-const GAUGE_CENTER = GAUGE_RADIUS;
-const RING_NAVY = GAUGE_SIZE + 30;
-const RING_RED = GAUGE_SIZE + 20;
-const RING_AZURE = GAUGE_SIZE + 10;
-const RING_RED_OFFSET = (RING_NAVY - RING_RED) / 2;
-const RING_AZURE_OFFSET = (RING_NAVY - RING_AZURE) / 2;
-const FACE_OFFSET = (RING_NAVY - GAUGE_SIZE) / 2;
-
-const START_ANGLE = -130;
-const END_ANGLE = 130;
-const SWEEP = END_ANGLE - START_ANGLE;
-
-const TICK_VALUES = Array.from({ length: 21 }, (_, i) => i * 500);
-const LABEL_VALUES = [
-  { value: 0, label: "0" },
-  { value: 2000, label: "2" },
-  { value: 4000, label: "4" },
-  { value: 6000, label: "6" },
-  { value: 8000, label: "8" },
-  { value: 10000, label: "10" },
-];
 
 type MartiniStripeProps = {
   style?: StyleProp<ViewStyle>;
@@ -69,6 +45,11 @@ function MartiniStripe({ style, vertical = false }: MartiniStripeProps) {
 export default function HomePage() {
   const { user } = useAuth();
   const account = useAccount(user?.id ?? "", 3);
+  const firstFocus = useRef(true);
+  useFocusEffect(useCallback(() => {
+    if (firstFocus.current) firstFocus.current = false;
+    else account.retry();
+  }, [account.retry]));
   if (!account.data?.profile) return <AccountState loading={account.loading} error={account.error} own retry={account.retry} />;
   return <HomeContent {...account.data} profile={account.data.profile} />;
 }
@@ -78,7 +59,6 @@ function HomeContent({ profile, drives, cars, stats }: AccountData & { profile: 
 
   const summary = { ...stats, history: drives };
 
-  const averageRPM = summary.averageRPM ?? 0;
   const daily = resolveFavorite(profile.favoriteDailyId, cars);
   const fun = resolveFavorite(profile.favoriteFunId, cars);
   const openProfile = () => {
@@ -89,10 +69,10 @@ function HomeContent({ profile, drives, cars, stats }: AccountData & { profile: 
     blurBeforeNavigation();
     router.push("/drive/new");
   };
-
-  const isRedline = averageRPM >= REDLINE_RPM;
-  const needleAngle =
-    START_ANGLE + Math.min(1, averageRPM / MAX_RPM) * SWEEP;
+  const openSearch = () => {
+    blurBeforeNavigation();
+    router.push("/car/search");
+  };
 
   return (
     <SafeAreaView {...screenFocus} style={styles.safeArea}>
@@ -116,129 +96,7 @@ function HomeContent({ profile, drives, cars, stats }: AccountData & { profile: 
         </View>
 
         {/* RPM Card */}
-        <View style={styles.rpmCard}>
-          <View style={styles.rpmHeader}>
-            <Text style={styles.rpmLabel}>YOUR AVERAGE</Text>
-          </View>
-
-          {/* Circular tachometer */}
-          <View style={styles.gaugeWrapper}>
-            <View style={styles.gaugeRingNavy} />
-            <View style={styles.gaugeRingRed} />
-            <View style={styles.gaugeRingAzure} />
-
-            <View style={styles.gaugeFace}>
-              {TICK_VALUES.map((value) => {
-                const fraction = value / MAX_RPM;
-                const angle = START_ANGLE + fraction * SWEEP;
-                const isMajor = value % 1000 === 0;
-                const isRedlineTick = value >= REDLINE_RPM;
-                const length = isMajor ? 14 : 7;
-                const width = isMajor ? 3 : 2;
-
-                return (
-                  <View
-                    key={`tick-${value}`}
-                    style={[
-                      styles.tickAnchor,
-                      { transform: [{ rotate: `${angle}deg` }] },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.tick,
-                        {
-                          width,
-                          height: length,
-                          left: -width / 2,
-                          top: -(GAUGE_RADIUS - 6),
-                          backgroundColor: isRedlineTick
-                            ? MARTINI.red
-                            : isMajor
-                            ? MARTINI.cream
-                            : "#3A4560",
-                        },
-                      ]}
-                    />
-                  </View>
-                );
-              })}
-
-              {LABEL_VALUES.map(({ value, label }) => {
-                const fraction = value / MAX_RPM;
-                const angle = START_ANGLE + fraction * SWEEP;
-                const tint = value >= REDLINE_RPM;
-
-                return (
-                  <View
-                    key={`label-${value}`}
-                    style={[
-                      styles.tickAnchor,
-                      { transform: [{ rotate: `${angle}deg` }] },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.gaugeLabelBox,
-                        {
-                          top: -(GAUGE_RADIUS - 38),
-                          transform: [{ rotate: `${-angle}deg` }],
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.gaugeLabelText,
-                          tint && { color: MARTINI.red },
-                        ]}
-                      >
-                        {label}
-                      </Text>
-                    </View>
-                  </View>
-                );
-              })}
-
-              {/* Needle */}
-              <View
-                style={[
-                  styles.tickAnchor,
-                  { transform: [{ rotate: `${needleAngle}deg` }] },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.needle,
-                    {
-                      height: GAUGE_RADIUS - 34,
-                      top: -(GAUGE_RADIUS - 34),
-                      backgroundColor: isRedline ? MARTINI.red : MARTINI.cream,
-                    },
-                  ]}
-                />
-                <View
-                  style={[
-                    styles.needleTail,
-                    { backgroundColor: isRedline ? MARTINI.red : MARTINI.cream },
-                  ]}
-                />
-              </View>
-
-              {/* Hub */}
-              <View style={styles.hub}>
-                <View style={styles.hubDot} />
-              </View>
-
-              {/* Digital readout */}
-              <View style={styles.gaugeDigitalWrap}>
-                <Text style={styles.gaugeDigital}>
-                  {summary.averageRPM === null ? "—" : averageRPM.toLocaleString()}
-                </Text>
-                <Text style={styles.gaugeDigitalUnit}>{summary.averageRPM === null ? "No ratings yet" : "RPM"}</Text>
-              </View>
-            </View>
-          </View>
-        </View>
+        <RpmCard label="YOUR AVERAGE" rpm={summary.averageRPM} />
 
         {/* Search */}
         <View style={styles.section}>
@@ -249,7 +107,7 @@ function HomeContent({ profile, drives, cars, stats }: AccountData & { profile: 
             </Text>
           </View>
 
-          <Pressable accessibilityRole="button" accessibilityLabel="Search registered cars and log a drive" onPress={openDrive} style={styles.searchContainer}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Search registered cars" onPress={openSearch} style={styles.searchContainer}>
             <Text style={styles.searchIcon}>⌕</Text>
             <Text style={styles.searchInput}>Search registered cars...</Text>
           </Pressable>
@@ -291,9 +149,11 @@ function HomeContent({ profile, drives, cars, stats }: AccountData & { profile: 
             <Pressable
               key={drive.id}
               style={styles.driveCard}
+              accessibilityRole="button"
+              accessibilityLabel={`Open ${drive.car.manufacturerName} ${drive.car.model} car page`}
               onPress={() => {
-                // Later:
-                // router.push(`/drive/${drive.id}`);
+                blurBeforeNavigation();
+                router.push({ pathname: "/car/[carId]", params: { carId: drive.carId } });
               }}
             >
               <MartiniStripe vertical style={styles.driveCardStripe} />
@@ -427,163 +287,6 @@ const styles = StyleSheet.create({
 
   stripeSegment: {
     flex: 1,
-  },
-
-  rpmCard: {
-    backgroundColor: "#0D1526",
-    borderRadius: 24,
-    padding: 22,
-    marginBottom: 30,
-    borderWidth: 1,
-    borderColor: "#1C2740",
-  },
-
-  rpmHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-
-  rpmLabel: {
-    color: "#7C8AA5",
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 1.5,
-  },
-
-  // Circular tachometer
-  gaugeWrapper: {
-    width: RING_NAVY,
-    height: RING_NAVY,
-    alignSelf: "center",
-    marginTop: 18,
-    marginBottom: 4,
-  },
-
-  gaugeRingNavy: {
-    position: "absolute",
-    width: RING_NAVY,
-    height: RING_NAVY,
-    borderRadius: RING_NAVY / 2,
-    backgroundColor: MARTINI.navy,
-  },
-
-  gaugeRingRed: {
-    position: "absolute",
-    left: RING_RED_OFFSET,
-    top: RING_RED_OFFSET,
-    width: RING_RED,
-    height: RING_RED,
-    borderRadius: RING_RED / 2,
-    backgroundColor: MARTINI.red,
-  },
-
-  gaugeRingAzure: {
-    position: "absolute",
-    left: RING_AZURE_OFFSET,
-    top: RING_AZURE_OFFSET,
-    width: RING_AZURE,
-    height: RING_AZURE,
-    borderRadius: RING_AZURE / 2,
-    backgroundColor: MARTINI.azure,
-  },
-
-  gaugeFace: {
-    position: "absolute",
-    left: FACE_OFFSET,
-    top: FACE_OFFSET,
-    width: GAUGE_SIZE,
-    height: GAUGE_SIZE,
-    borderRadius: GAUGE_RADIUS,
-    backgroundColor: "#0A1220",
-  },
-
-  tickAnchor: {
-    position: "absolute",
-    left: GAUGE_CENTER,
-    top: GAUGE_CENTER,
-    width: 0,
-    height: 0,
-  },
-
-  tick: {
-    position: "absolute",
-    borderRadius: 2,
-  },
-
-  gaugeLabelBox: {
-    position: "absolute",
-    width: 30,
-    height: 16,
-    left: -15,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  gaugeLabelText: {
-    color: MARTINI.cream,
-    fontSize: 12,
-    fontWeight: "800",
-  },
-
-  needle: {
-    position: "absolute",
-    width: 4,
-    left: -2,
-    borderRadius: 2,
-  },
-
-  needleTail: {
-    position: "absolute",
-    width: 4,
-    height: 16,
-    left: -2,
-    top: 0,
-    borderRadius: 2,
-  },
-
-  hub: {
-    position: "absolute",
-    left: GAUGE_CENTER - 10,
-    top: GAUGE_CENTER - 10,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: MARTINI.cream,
-    borderWidth: 2,
-    borderColor: MARTINI.navy,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  hubDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: MARTINI.red,
-  },
-
-  gaugeDigitalWrap: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: GAUGE_CENTER + 26,
-    alignItems: "center",
-  },
-
-  gaugeDigital: {
-    color: MARTINI.cream,
-    fontSize: 30,
-    fontWeight: "900",
-    letterSpacing: -1,
-  },
-
-  gaugeDigitalUnit: {
-    color: "#7C8AA5",
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 3,
-    marginTop: 2,
   },
 
   section: {
