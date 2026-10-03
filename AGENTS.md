@@ -25,19 +25,19 @@ Explicit user decisions take precedence over this baseline. Use the Development 
 - RPM is derived, never entered manually. The scale ends at **10,000 RPM**, with **9,000 RPM redline**. Vehicle-specific and personalized weighting are deferred.
 - A drive supports car, date driven, six ratings, written review, one photo, ownership/usage status, and derived RPM.
 - Public profiles contain cars driven, average RPM, recent drives, and two favorite slots: **one daily, one fun**.
-- Profiles, reviews, ratings, and dates are public in V1. Public visibility does not grant permission to edit another user's content. The older Answers list placing “public reviews” in V2 is superseded by the Gates' explicit public-read requirements.
-- The intended photo design is **one square, public photo per review**, stored in Supabase Storage with a reference in the database. Gate 11 resolves the earlier photo-design question.
+- The frozen V1 baseline has public journals. The requested social release adds account-wide Public/Family-only visibility for drives, photos, favorites and statistics. Require authenticated owner/public/accepted-Family access; discover locked journals through the minimal directory. Public car reviews/counts/RPM include public journals only. Reading never grants editing rights.
+- Use one optional square photo, stored as a bucket/object reference. The social release makes the bucket private, uses current-session image requests without persistent caching/public fallback, and clears/revalidates content on account changes and screen focus.
 - V1 requires login before browsing, using email/password and mandatory email confirmation. Include password recovery, persistent sessions, and logout. Use standard Supabase emails with native/web callback handling; do not disable confirmation to work around delivery limits.
 - Usernames preserve uppercase/lowercase spelling and accept 3–30 letters, digits, or underscores. Uniqueness is case-insensitive, so `Jules` and `jules` cannot belong to different accounts.
 - Android and iOS are the target platforms. Web is useful for development, but does not establish native acceptance.
 - Offline logging/sync is outside the V1 critical path. Gate 12 still requires an explicit implementation decision; do not silently add a sync system. Give users clear network failures and retry behavior.
-- Social interactions, follows, likes, comments, feeds, AI, recommendations, telemetry, advanced weighting, expanded ownership, and events are future scope unless explicitly requested.
+- Family is the default feed of accepted friends; Community contains public journals followed independently, excluding accepted Family. Friendship requires explicit request/acceptance; pending requests and follows never grant private access. Preserve follows through privacy changes/removal. Likes, comments, blocking, push/realtime, per-drive visibility, AI, recommendations, telemetry, advanced weighting, expanded ownership and events remain deferred.
 
 ## Visual and interaction baseline
 
 - Make the RPM/tachometer a distinctive part of the experience. Explain that RPM summarizes the six ratings, and display the numeric result as well as the gauge.
 - Prioritize fast exact-car selection, straightforward logging, and readable history. Complete the functional flow before extensive visual polish.
-- The docs do **not** finalize a palette, typography system, exact profile layout, or tachometer animation. Do not present invented styling as a documented requirement.
+- The accepted social design uses charcoal surfaces, off-white text, coral accents, open separators, and bundled licensed Barlow Condensed Bold for car headings/RPM. Keep manufacturer/model dominant, with generation/year/trim below and a smaller author row.
 - When extending existing screens, reuse the established components, theme hooks, and tokens in `src/constants/theme.ts`. Centralize new reusable visual values instead of scattering competing styles.
 - Follow mobile accessibility practice: meaningful labels and roles, readable contrast, comfortable touch targets, scalable text, and understandable focus order. Do not convey ratings/errors through color alone. Respect reduced-motion preferences.
 - Handle safe areas, keyboards, small screens, and platform navigation. Provide loading, empty, error, success, and unavailable-data states for affected flows. Preserve form input on recoverable failures and prevent duplicate submissions.
@@ -64,18 +64,18 @@ The following are current code/review conventions, not proof that all product qu
 - Ratings are finite integers from 0 through 10; the gauge still spans 0–10,000 RPM and the minimum valid drive score is 0 RPM. `src/lib/rpm.ts` derives `Math.round((sum / 6) * 1000)`; the documented 8/9/10/7/9/6 example yields **8,167 RPM**. Reuse shared validation and scale constants.
 - Treat `date_driven` as a calendar date (`YYYY-MM-DD`), validate actual calendar values, and avoid timezone shifts. Keep it distinct from creation timestamps.
 - Profile history includes repeated drives, sorted by driven date descending, creation time descending, then ID ascending. Cars driven counts distinct cars; average RPM uses each car's latest drive. Empty history has no average, rather than an invented score.
-- Home loads three recent drives; Profile initially loads ten compact, expandable entries and appends twenty via Show more. Keep all history accessible with stable cursors and server-side car/year-driven filters. Full-profile statistics come from separate server queries, never the loaded page. Resolve favorites by ID and handle unset or missing cars.
+- Home shows Family and Community feeds, initially ten posts and twenty more per page, ordered by creation timestamp descending then ID ascending. Profile/Journal initially loads ten compact, expandable entries and appends twenty via Show more. Keep all history accessible with stable cursors and server-side car/year-driven filters. Full-profile statistics come from separate server queries, never the loaded page. Resolve favorites by ID and handle unset or missing cars.
 - Ownership values are `owned`, `borrowed`, `rented`, `test_drive`, and `other`. Suggestion states are `pending`, `approved`, and `rejected`; reject unknown values at boundaries.
 - Review and photo are optional nullable fields. Without a photo, omit the large image; a small manufacturer-logo fallback is desired only once usage rights are established. Use a neutral fallback until then.
-- Car-page aggregate RPM averages the rounded RPM from each driver's latest drive of that car, using driven date, creation time, then ID to break ties. Empty cars have no aggregate. RPM remains query-derived rather than stored.
+- Car-page aggregate RPM averages the rounded RPM from each public-journal driver's latest drive of that car, using driven date, creation time, then ID to break ties. Empty cars have no aggregate. Use server queries with an explicit public-journal filter; RPM remains query-derived rather than stored.
 
 ## Database and security standards
 
 - Version schema changes, constraints, policies, and seed data in migrations. Generated TypeScript does not prove that the live database matches them.
 - Use UUID primary keys and Supabase Auth user identities. Enforce relationships and rating/status constraints in PostgreSQL as well as validating user input.
-- Enable Row Level Security on exposed application tables. Preserve V1 public reads while restricting drive creation, updates, and deletion to the authenticated owner (`auth.uid() = user_id`). Check both existing and resulting ownership on updates.
+- Enable Row Level Security on exposed application tables. Preserve the frozen V1 baseline separately; the social release restricts journal reads to authenticated authorized viewers and drive writes to the owner (`auth.uid() = user_id`). Check existing and resulting ownership on updates; friendship state changes require narrow server mutation functions.
 - Enforce catalog administration and suggestion moderation on the server. Profile edits must not allow users to assign themselves `is_admin`; hiding controls in the app is insufficient.
-- Apply Storage policies for photo ownership on upload, replacement, and deletion while preserving intended public reads. Store image references, not image binaries, in PostgreSQL.
+- Apply Storage owner policies for upload, replacement and deletion, and authorized reads of referenced journal photos in the private social bucket. Store references rather than image binaries in PostgreSQL.
 - Never commit credentials or expose service-role/secret keys in the client. Treat `EXPO_PUBLIC_*` values as public. Avoid logging passwords, session tokens, or sensitive user content.
 - Prove access rules with unauthenticated access and two test accounts, including attempts to edit/delete another user's drive, transfer ownership, or gain admin permissions.
 

@@ -10,7 +10,7 @@ declare
   category text;
   invalid numeric;
 begin
-  if not exists(select 1 from storage.buckets where id='drive-photos' and public
+  if not exists(select 1 from storage.buckets where id='drive-photos' and public = (to_regclass('public.friendships') is null)
     and file_size_limit=5242880 and allowed_mime_types=array['image/jpeg','image/png','image/webp']) then
     raise exception 'Photo bucket configuration differs from captured baseline';
   end if;
@@ -79,8 +79,9 @@ begin
     update public.car_suggestions set status='invalid' where user_id=u;
     raise exception 'Invalid suggestion status accepted';
   exception when check_violation then null; end;
-  if (select count(*) from pg_class where relnamespace='public'::regnamespace and relkind='r' and relrowsecurity) <> 5 then
-    raise exception 'Expected RLS on all five application tables';
+  if (select count(*) from pg_class where relnamespace='public'::regnamespace and relname in
+    ('profiles','drives','cars','manufacturers','car_suggestions') and relkind='r' and relrowsecurity) <> 5 then
+    raise exception 'Expected RLS on all five V1 application tables';
   end if;
 end $$;
 select 'PASS: UUIDs, relationships, repeat drives, owner photo paths, optional fields, all six integer 0-10 rating constraints and statuses' as result;

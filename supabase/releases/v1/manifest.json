@@ -1,0 +1,14 @@
+{
+  "sourceProject": "dbehyovkurbuvdccbige",
+  "targetProject": "djuwqfggiavtxvashoil",
+  "capturedAt": "2026-10-01T22:04:28.697Z",
+  "baselineSource": "supabase/migrations/20260928203003_cubd_v1.sql",
+  "baselineSha256": "5649bea1b4d98e400299cc268d8be79bc4cb1ab3c1c93535e472015d11046d47",
+  "catalogSha256": "7f9c1deeb1558a2cfbeb5797c848d6be67d60a77bfb67078d994f78d18f2f0a0",
+  "catalogSqlSha256": "e0a085d1c995a48921402bc23ef07810b5697eb22f3af91ae1e929cec58f3b44",
+  "manufacturers": 3,
+  "cars": 3,
+  "schemaVerification": "PENDING: compare current live DEV, including Auth trigger, grants, policies and Storage settings",
+  "restoreRehearsal": "PENDING",
+  "includesUserContent": false
+}

@@ -63,3 +63,5 @@ export const Spacing = {
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
+
+export const JournalLayout = { contentWidth: 640, avatarSize: 40, touchSize: 48, sectionGap: 32 } as const;

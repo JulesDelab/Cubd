@@ -4,6 +4,7 @@ import { OWNERSHIP_STATUSES, type Drive } from "../types/drive";
 import type { Profile } from "../types/profile";
 import { SUGGESTION_STATUSES, type CarSuggestion } from "../types/carSuggestion";
 import { calculateRPM } from "./rpm";
+import { parseVisibility } from './social';
 
 export type CarRow = Tables<"cars"> & { manufacturer: Tables<"manufacturers"> };
 export type DriveRow = Tables<"drives"> & { car: CarRow };
@@ -36,7 +37,7 @@ export function mapDrive(row: DriveRow): Drive {
 
 export function mapProfile(row: Tables<"profiles">): Profile {
   return { userId: row.user_id, username: row.username, displayName: row.display_name,
-    favoriteDailyId: row.favorite_daily_id, favoriteFunId: row.favorite_fun_id,
+    favoriteDailyId: row.favorite_daily_id, favoriteFunId: row.favorite_fun_id, journalVisibility: parseVisibility(row.journal_visibility),
     isAdmin: row.is_admin, createdAt: row.created_at, updatedAt: row.updated_at };
 }
 

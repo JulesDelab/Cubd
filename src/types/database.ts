@@ -7,11 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.5"
-  }
   public: {
     Tables: {
       car_suggestions: {
@@ -153,6 +148,58 @@ export type Database = {
           },
         ]
       }
+      friendships: {
+        Row: {
+          accepted_at: string | null
+          created_at: string
+          id: string
+          requester_id: string
+          state: string
+          user_high: string
+          user_low: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          created_at?: string
+          id?: string
+          requester_id: string
+          state?: string
+          user_high: string
+          user_low: string
+        }
+        Update: {
+          accepted_at?: string | null
+          created_at?: string
+          id?: string
+          requester_id?: string
+          state?: string
+          user_high?: string
+          user_low?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "friendships_requester_id_fkey"
+            columns: ["requester_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "friendships_user_high_fkey"
+            columns: ["user_high"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "friendships_user_low_fkey"
+            columns: ["user_low"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       manufacturers: {
         Row: {
           created_at: string
@@ -174,6 +221,42 @@ export type Database = {
         }
         Relationships: []
       }
+      profile_follows: {
+        Row: {
+          created_at: string
+          follower_id: string
+          following_id: string
+          id: string
+        }
+        Insert: {
+          created_at?: string
+          follower_id: string
+          following_id: string
+          id?: string
+        }
+        Update: {
+          created_at?: string
+          follower_id?: string
+          following_id?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profile_follows_follower_id_fkey"
+            columns: ["follower_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "profile_follows_following_id_fkey"
+            columns: ["following_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -181,6 +264,7 @@ export type Database = {
           favorite_daily_id: string | null
           favorite_fun_id: string | null
           is_admin: boolean
+          journal_visibility: string
           updated_at: string
           user_id: string
           username: string
@@ -191,6 +275,7 @@ export type Database = {
           favorite_daily_id?: string | null
           favorite_fun_id?: string | null
           is_admin?: boolean
+          journal_visibility?: string
           updated_at?: string
           user_id: string
           username: string
@@ -201,6 +286,7 @@ export type Database = {
           favorite_daily_id?: string | null
           favorite_fun_id?: string | null
           is_admin?: boolean
+          journal_visibility?: string
           updated_at?: string
           user_id?: string
           username?: string
@@ -227,6 +313,139 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_friendship: {
+        Args: { p_user_id: string }
+        Returns: {
+          accepted_at: string | null
+          created_at: string
+          id: string
+          requester_id: string
+          state: string
+          user_high: string
+          user_low: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "friendships"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      cancel_friendship: { Args: { p_user_id: string }; Returns: undefined }
+      community_drive_page: {
+        Args: {
+          p_before_created?: string
+          p_before_id?: string
+          p_limit?: number
+        }
+        Returns: {
+          car_id: string
+          comfort: number
+          created_at: string
+          date_driven: string
+          fuel_economy: number
+          handling: number
+          id: string
+          looks: number
+          ownership_status: string
+          photo_path: string | null
+          power: number
+          review: string | null
+          sound: number
+          updated_at: string
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "drives"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      connection_directory: {
+        Args: { p_after_id?: string; p_limit?: number; p_mode: string }
+        Returns: {
+          can_view_journal: boolean
+          display_name: string
+          following: boolean
+          journal_visibility: string
+          relationship_state: string
+          user_id: string
+          username: string
+        }[]
+      }
+      decline_friendship: { Args: { p_user_id: string }; Returns: undefined }
+      driver_directory: {
+        Args: { p_limit?: number; p_search?: string; p_user_ids?: string[] }
+        Returns: {
+          can_view_journal: boolean
+          display_name: string
+          journal_visibility: string
+          user_id: string
+          username: string
+        }[]
+      }
+      family_drive_page: {
+        Args: {
+          p_before_created?: string
+          p_before_id?: string
+          p_limit?: number
+        }
+        Returns: {
+          car_id: string
+          comfort: number
+          created_at: string
+          date_driven: string
+          fuel_economy: number
+          handling: number
+          id: string
+          looks: number
+          ownership_status: string
+          photo_path: string | null
+          power: number
+          review: string | null
+          sound: number
+          updated_at: string
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "drives"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      following_drive_page: {
+        Args: {
+          p_before_created?: string
+          p_before_id?: string
+          p_limit?: number
+        }
+        Returns: {
+          car_id: string
+          comfort: number
+          created_at: string
+          date_driven: string
+          fuel_economy: number
+          handling: number
+          id: string
+          looks: number
+          ownership_status: string
+          photo_path: string | null
+          power: number
+          review: string | null
+          sound: number
+          updated_at: string
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "drives"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      incoming_request_count: { Args: never; Returns: number }
       profile_drive_page: {
         Args: {
           p_before_created?: string
@@ -268,6 +487,65 @@ export type Database = {
           cars_driven: number
           total_drives: number
         }[]
+      }
+      public_car_drive_page: {
+        Args: {
+          p_before_created?: string
+          p_before_date?: string
+          p_before_id?: string
+          p_car_id: string
+          p_limit?: number
+        }
+        Returns: {
+          car_id: string
+          comfort: number
+          created_at: string
+          date_driven: string
+          fuel_economy: number
+          handling: number
+          id: string
+          looks: number
+          ownership_status: string
+          photo_path: string | null
+          power: number
+          review: string | null
+          sound: number
+          updated_at: string
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "drives"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      public_car_stats: {
+        Args: { p_car_id: string }
+        Returns: {
+          average_rpm: number
+          drivers: number
+          total_drives: number
+        }[]
+      }
+      remove_friendship: { Args: { p_user_id: string }; Returns: undefined }
+      request_friendship: {
+        Args: { p_user_id: string }
+        Returns: {
+          accepted_at: string | null
+          created_at: string
+          id: string
+          requester_id: string
+          state: string
+          user_high: string
+          user_low: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "friendships"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
     }
     Enums: {

@@ -12,6 +12,7 @@ function configuration(env = process.env, args = process.argv.slice(2)) {
   check(args.length === 2 && args[0] === '--project-ref' && /^[a-z]{20}$/.test(args[1]),
     'Pass --project-ref followed by the DEV project reference.');
   const ref = args[1];
+  check(ref !== 'djuwqfggiavtxvashoil', 'Fixture/security tests are forbidden on Cubd PROD.');
   check(env.SUPABASE_TEST_URL === `https://${ref}.supabase.co`, 'DEV URL must exactly match the explicit project reference.');
   let key;
   try { key = validatePublicSupabaseKey(env.SUPABASE_TEST_PUBLIC_KEY); }

@@ -13,6 +13,9 @@ import { carDetails, carTitle } from "../../lib/catalog";
 import { appendDrivePage, type DriveCursor } from "../../lib/drive-history";
 import type { Car } from "../../types/car";
 import type { Drive } from "../../types/drive";
+import { useAuth } from '../../hooks/use-auth';
+import { usePrivateFocus } from '../../hooks/use-private-focus';
+import { CarText } from '../../components/car-text';
 
 type CarData = { car: Car; drives: Drive[]; names: Record<string, string>; stats: CarStats; nextCursor: DriveCursor | null };
 
@@ -23,6 +26,8 @@ export default function CarPage() {
 
 function CarContent({ carId }: { carId: string }) {
   const screenFocus = useScreenFocus();
+  const { user } = useAuth();
+  const scope = usePrivateFocus();
   const [attempt, setAttempt] = useState(0);
   const [data, setData] = useState<CarData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -37,6 +42,7 @@ function CarContent({ carId }: { carId: string }) {
     const controller = new AbortController();
     request.current = controller;
     setData(null); setLoading(true); setError(false); setMissing(false); setMoreError(false);
+    if (!scope.visible || !user) return () => controller.abort();
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(carId)) {
       setLoading(false); setMissing(true);
       return () => controller.abort();
@@ -49,7 +55,7 @@ function CarContent({ carId }: { carId: string }) {
       }).catch(() => { if (!controller.signal.aborted) setError(true); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [carId, attempt]);
+  }, [carId, attempt, user?.id, scope.visible, scope.revision]);
 
   const back = () => { blurBeforeNavigation(); if (router.canGoBack()) router.back(); else router.replace("/"); };
   const loadMore = async () => {
@@ -67,7 +73,7 @@ function CarContent({ carId }: { carId: string }) {
   };
   return <SafeAreaView {...screenFocus} style={styles.screen}>
     <View style={styles.topBar}><Pressable onPress={back} accessibilityRole="button" style={styles.back}><Text style={styles.link}>‹ Back</Text></Pressable></View>
-    {loading ? <View style={styles.state}><Text style={styles.muted}>Loading car and public drives…</Text></View>
+    {!scope.visible || loading ? <View style={styles.state}><Text style={styles.muted}>Loading car and public drives…</Text></View>
       : error ? <View style={styles.state}><AuthMessage error>Car details could not load. Check your connection and try again.</AuthMessage>
         <AuthButton title="Retry" onPress={() => setAttempt(value => value + 1)} /></View>
       : missing || !data ? <View style={styles.state}><Text style={styles.muted}>This car is unavailable.</Text></View>
@@ -75,13 +81,13 @@ function CarContent({ carId }: { carId: string }) {
         contentContainerStyle={styles.content}
         ListHeaderComponent={<>
           <Text style={styles.eyebrow}>PUBLIC CAR PAGE</Text>
-          <Text accessibilityRole="header" style={styles.title}>{carTitle(data.car)}</Text>
+          <CarText accessibilityRole="header" style={styles.title}>{carTitle(data.car)}</CarText>
           <Text style={styles.detail}>{carDetails(data.car)}</Text>
           <View style={styles.stripes}><View style={[styles.stripe, { backgroundColor: Brand.navy }]} />
             <View style={[styles.stripe, { backgroundColor: Brand.azure }]} /><View style={[styles.stripe, { backgroundColor: Brand.red }]} /></View>
           <RpmCard label="COMMUNITY RPM" rpm={data.stats.averageRPM}>
             <View style={styles.scoreMeta}>
-              <Text style={styles.muted}>Average of each driver’s latest drive of this car. Each drive’s RPM summarizes six equally weighted ratings.</Text>
+              <Text style={styles.muted}>Public journals only. Average of each driver’s latest drive of this car. Each drive’s RPM summarizes six equally weighted ratings.</Text>
               <Text style={styles.muted}>{data.stats.drivers} {data.stats.drivers === 1 ? "driver" : "drivers"} · {data.stats.drives} {data.stats.drives === 1 ? "drive" : "drives"}</Text>
             </View>
           </RpmCard>
@@ -90,7 +96,7 @@ function CarContent({ carId }: { carId: string }) {
           <Text accessibilityRole="header" style={styles.heading}>Public drives & reviews</Text>
           <Text style={styles.muted}>Newest driven date first. Tap a drive to see ratings, review and photo.</Text>
         </>}
-        ListEmptyComponent={<Text style={styles.empty}>No one has logged this car yet. Be the first to share a drive.</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>No public drives yet. Log your experience in your Journal.</Text>}
         ListFooterComponent={<View style={styles.footer}>
           {moreError && <AuthMessage error>Older drives could not load. The drives above are still here.</AuthMessage>}
           {data.nextCursor ? <AuthButton title={moreError ? "Retry older drives" : "Show more"} busy={loadingMore} onPress={() => void loadMore()} />

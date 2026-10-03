@@ -11,7 +11,7 @@ export async function saveDrive(draft: DriveDraft): Promise<string> {
       // that a previous request may already have committed to a drive.
       const uniquePath = path.replace(/\.jpg$/, `-${Crypto.randomUUID()}.jpg`);
       const result = await supabase.storage.from(DRIVE_PHOTO_BUCKET).upload(uniquePath, bytes, {
-        contentType: "image/jpeg", upsert: false,
+        contentType: "image/jpeg", cacheControl: '0', upsert: false,
       });
       if (result.error) throw result.error;
       return result.data.path;

@@ -43,9 +43,9 @@ test('cursor validation preserves timestamp precision and rejects malformed boun
   }
 });
 
-test('photos support public references and reject unsafe or ambiguous paths', () => {
-  assert.equal(drivePhotoUrl('https://images.example.com/photo.jpg', undefined), 'https://images.example.com/photo.jpg');
-  assert.equal(drivePhotoUrl('drive-photos/user/a b.jpg', 'https://project.supabase.co'), 'https://project.supabase.co/storage/v1/object/public/drive-photos/user/a%20b.jpg');
+test('photos resolve authenticated references and reject unsafe or external paths', () => {
+  assert.equal(drivePhotoUrl('https://images.example.com/photo.jpg', undefined), null);
+  assert.equal(drivePhotoUrl('drive-photos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/photo.jpg', 'https://project.supabase.co'), 'https://project.supabase.co/storage/v1/object/authenticated/drive-photos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/photo.jpg');
   for (const value of [null, 'image.jpg', '../secret', 'bucket/../secret', 'javascript:alert(1)', 'http://images.example.com/a', 'https://user:password@images.example.com/a']) {
     assert.equal(drivePhotoUrl(value, 'https://project.supabase.co'), null);
   }

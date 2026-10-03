@@ -1,5 +1,7 @@
 # Car Review App — V1 Questions
 
+This document retains the original product answers. The accepted Family/Community, whole-journal privacy and car-first post rules now live in [V1 Development Gates](V1%20Development%20Gates.md#social) and supersede the original social deferrals. The frozen V1 production reset must precede any hosted social schema change.
+
 ## 1. Core purpose
 
 > An app where I can log cars I’ve driven, rate the driving experience, and keep a personal history of them.

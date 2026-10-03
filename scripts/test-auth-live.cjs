@@ -11,6 +11,7 @@ const { emailLinkParams, parseEmailCallback } = require('../src/lib/auth.ts');
 if (!process.argv.includes('--linked')) throw new Error('Explicit --linked is required.');
 const ref = readFileSync('supabase/.temp/project-ref', 'utf8').trim();
 if (!/^[a-z]{20}$/.test(ref)) throw new Error('Invalid linked project reference.');
+if (ref === 'djuwqfggiavtxvashoil') throw new Error('Fixture/security tests are forbidden on Cubd PROD.');
 const check = (condition, label) => { if (!condition) throw new Error(label); };
 const users = [];
 let admin;

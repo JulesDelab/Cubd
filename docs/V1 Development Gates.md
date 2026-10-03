@@ -116,16 +116,19 @@ The following are public in V1:
 
 ### Social
 
-Social/community features are **not part of V1**.
+The accepted social release keeps the complete personal journal and logging flow, with Feed / Cars / Log drive / Journal navigation. Family is the default feed of accepted friends' drives, including Public and Family-only journals. Community shows public journals you follow and excludes accepted Family. Follows are one-way and require a public target; friendship requires an explicit request and acceptance, independently of following. Duplicate requests are idempotent; crossed requests remain incoming until explicitly accepted. Only recipients accept/decline, senders cancel, and either accepted member removes the friendship.
 
-Move to V2:
+Owners choose account-wide Public or Family-only visibility. New and existing profiles default Public. Visibility covers existing and future drives, photos, favorites and full statistics. Pending requests/follows do not grant private access. Preserve follows when a journal becomes private and on friendship removal; public posts resume in Community when authorized again. Require authentication for journal content. Locked profiles remain discoverable through a basic-identity directory without favorites/statistics. Public car pages and RPM/counts/reviews use public journals only, regardless of viewer relationship.
 
-- Follow users
-- Likes
-- Comments
-- Activity feed
-- Public social interactions
-- Friends
+Posts prioritize manufacturer/model, then generation/year/trim; use bundled licensed Barlow Condensed Bold for car headings and RPM digits, charcoal/off-white/coral styling, thin separators, actual optional square photos with no large fallback, and numeric RPM beside a compact 0–10,000 gauge with 9,000 redline. Keep the six-equal-ratings explanation, three-line review preview and expandable review/ratings. Family is a relationship label; Family-only identifies visibility. Journal history stays compact, expandable, filterable, complete and ordered by driven date/creation time/ID; favorites remain daily/fun. Confirm persistence before opening the exact saved entry in the owner's Journal, including backdated entries outside the first page.
+
+Connections contains Requests, Family and Following, with send/cancel/accept/decline/remove/unfollow and incoming counts. Feeds use bounded server RPCs (ten initially, twenty more; creation timestamp descending, ID ascending), refreshing on focus/foreground return. Full-journal statistics and public-car aggregates are server queries. The photo bucket becomes private while object references remain stable; authenticated image requests use the current session, no persistent caching/public fallback, and clear/revalidate on logout, account changes and focus. Web fetches use no-store and transient revoked blob URLs. Preserve upload-before-save and uncertain-save cleanup semantics.
+
+The [social deployment runbook](Production%20Social%20Upgrade.md) lists the exact local migrations, generated-type provenance, security/API/device checks and privacy-preserving forward recovery. The [V1 reset runbook](Production%20V1%20Reset.md) uses a frozen baseline and official catalog only. DEV/PROD have not been socially upgraded and must remain unchanged until the V1 production migration is complete. The current social client requires the new schema; keep the compatible pre-social V1 build for the reset.
+
+Implementation evidence: initial social SQL replayed in disposable PostgreSQL and local Supabase, database types were generated from the upgraded local schema, and local SQL exercised request permissions, duplicates/crossed requests, private journals/directory/photos, public-only scores and revoked access. Final index/grant refinements require a full replay during the later testing phase. Real Auth/Data/Storage API checks are prepared but deferred at the user's request. Live DEV schema equivalence, PROD inventory, full recovery rehearsal and Android/iOS interaction/accessibility acceptance remain open. Earlier public-read/public-bucket acceptance below describes the frozen V1 baseline rather than the new social model.
+
+Deferred: likes, comments, blocking, push notifications, realtime updates, per-drive visibility, recommendations and AI.
 
 ### Platform
 
@@ -174,7 +177,7 @@ Anything outside the core loop is explicitly postponed.
 
 **Where:** Supabase Dashboard → SQL Editor
 
-Implementation: [20260928203003_cubd_v1.sql](../supabase/migrations/20260928203003_cubd_v1.sql) is the single active V1 application-schema migration. It was captured from DEV, curated to include the Storage bucket row, and replayed in Docker. Earlier migrations, the baseline candidate, and inspection snapshots remain in Git history. The migration records application objects; Supabase platform default privileges and its RLS event trigger are managed separately.
+Implementation: [20260928203003_cubd_v1.sql](../supabase/migrations/20260928203003_cubd_v1.sql) is the deployed V1 application-schema baseline. It was captured from DEV, curated to include the Storage bucket row, and replayed in Docker. The proposed follow/feed extension is tracked in the Social section above. Earlier migrations, the baseline candidate, and inspection snapshots remain in Git history. The migrations record application objects; Supabase platform default privileges and its RLS event trigger are managed separately.
 
 On 2026-09-28, the DEV inventory confirmed the five tables, foreign keys, rating/status/username and owner photo-path checks, indexes, RLS, grants, functions/triggers, and `drive-photos` policies. The user reported PASS for the four transactional SQL suites, the two-user Storage API suite, and the Data API owner-isolation suite. A personal web-app drive with a photo was read back through signed-out database and Storage requests, and the photo remained visible after reload. DEV-generated TypeScript types matched `src/types/database.ts` byte for byte. Native acceptance remains open.
 
@@ -637,7 +640,7 @@ review...
 
 Because V1 reviews and ratings are public, users can view other users' experiences.
 
-Implementation: the home search opens a catalog search screen; selecting an exact car opens its public page. Home recent drives and profile history also link to it. The page shows the car identity, the defined community RPM, driver and drive counts, and paginated public drives with ratings, optional reviews/photos, and links to driver profiles. Aggregate data comes from all of that car's drives in batches, independent of the visible review page. It is query-derived rather than stored; this client-side full scan should move to a server aggregate if volume grows. The page has an explicit refresh action for drives added elsewhere.
+Implementation: Cars in the bottom navigation opens catalog search; selecting an exact car opens its public page. Feed posts and journal history also link to it. The page shows the car identity, the defined community RPM, driver and drive counts, and paginated public drives with ratings, optional reviews/photos, and links to driver profiles. The social client uses bounded public-car review RPCs and a separate server aggregate with an explicit public-journal filter. Each driver contributes their latest public drive, independently of the visible page; there is no client scan of the whole car history. The page has an explicit refresh action for drives added elsewhere.
 
 TypeScript and web export pass. Live car-page reads, pagination, and Android/iOS interactions still need acceptance testing; the web export alone does not pass this gate.
 
@@ -692,7 +695,7 @@ Verified on web: expansion, 10 → 30 → 35 loading, combined car/year filters,
 
 A user's profile automatically reflects their driving history and displays their two favorite cars.
 
-Implementation: owners can choose, change, or clear each favorite from their profile using exact catalog search. Each save updates only its slot, checks the database response, and refreshes the displayed profile without resetting history. Home reloads when revisited. Both slots may use the same catalog car; a logged drive is not required. Other profiles remain read-only. Failed searches offer retry; failed saves retain the selection. Live favorite persistence/access checks and Android/iOS interaction acceptance remain open.
+Implementation: owners can choose, change, or clear each favorite from their journal using exact catalog search. Each save updates only its slot, checks the database response, and refreshes the displayed profile without resetting history. Both slots may use the same catalog car; a logged drive is not required. Other users cannot edit those favorites. Failed searches offer retry; failed saves retain the selection. Live favorite persistence/access checks and Android/iOS interaction acceptance remain open.
 
 ---
 

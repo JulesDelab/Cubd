@@ -12,9 +12,7 @@ Future versions should be driven by what users actually want after V1 is being u
 
 # V2 — Social / Community
 
-Social features are intentionally postponed from V1.
-
-V1 profiles, reviews, ratings, and dates are public, but users do not yet interact with one another.
+The accepted release now includes independent follows, accepted Family friendships, Family/Community feeds, whole-journal Public/Family-only visibility and car-first posts. Those rules and acceptance work belong in [V1 Development Gates](V1%20Development%20Gates.md#social). The ideas below extend that scope.
 
 ### Profiles
 
@@ -29,17 +27,14 @@ Potential future profile expansion:
 
 ### Social graph
 
-- Follow users
-- Followers/following
-- Friends
+- Public follower/following lists and counts
+- Blocking and relationship moderation
+- Push notifications and realtime updates
+- Per-drive visibility
 
 ### Activity feed
 
-Examples:
-
-> Jules drove a BMW M3
-
-> Alex reviewed a Porsche 911
+Future activity beyond shared drive posts could include:
 
 > Sam added a GR86 to their favorites
 

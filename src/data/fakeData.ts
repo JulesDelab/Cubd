@@ -142,6 +142,7 @@ export const fakeProfileRow: Tables<"profiles"> = {
   user_id: "fake-user",
   username: "driver",
   display_name: "Driver",
+  journal_visibility: 'public',
   favorite_daily_id: "car-bmw-m3-2024",
   favorite_fun_id: "car-toyota-gr86-2024",
   is_admin: false,

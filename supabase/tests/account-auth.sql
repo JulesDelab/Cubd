@@ -35,8 +35,13 @@ select drive, b, car, current_date, 7, 7, 7, 7, 7, 7, 'borrowed' from auth_test_
 
 set local role anon;
 do $$ begin
-  if (select count(*) from public.profiles where user_id in (select a from auth_test_ids union all select b from auth_test_ids)) <> 2 then raise exception 'Public profile reads blocked'; end if;
-  if not exists (select 1 from public.drives where id=(select drive from auth_test_ids)) then raise exception 'Public drive reads blocked'; end if;
+  if to_regclass('public.friendships') is null then
+    if (select count(*) from public.profiles where user_id in (select a from auth_test_ids union all select b from auth_test_ids)) <> 2 then raise exception 'Public profile reads blocked'; end if;
+    if not exists (select 1 from public.drives where id=(select drive from auth_test_ids)) then raise exception 'Public drive reads blocked'; end if;
+  else
+    begin perform 1 from public.profiles; raise exception 'Anonymous profiles exposed'; exception when insufficient_privilege then null; end;
+    begin perform 1 from public.drives; raise exception 'Anonymous drives exposed'; exception when insufficient_privilege then null; end;
+  end if;
   begin
     update public.profiles set display_name='intruder' where user_id=(select a from auth_test_ids);
     raise exception 'Anonymous update granted';

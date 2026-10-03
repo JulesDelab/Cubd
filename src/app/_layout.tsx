@@ -4,9 +4,12 @@ import { AuthProvider, useAuth } from "../hooks/use-auth";
 import { AuthButton, AuthShell } from "../components/auth-ui";
 import { Brand } from "../constants/brand";
 import { canEnterApp } from "../lib/auth";
+import { useFonts } from 'expo-font';
+import { CarFontContext } from '../components/car-text';
 
 export default function RootLayout() {
-  return <AuthProvider><Navigation /></AuthProvider>;
+  const [loaded] = useFonts({ BarlowCondensedBold: require('../../assets/fonts/BarlowCondensed-Bold.ttf') });
+  return <CarFontContext.Provider value={loaded}><AuthProvider><Navigation /></AuthProvider></CarFontContext.Provider>;
 }
 
 function Navigation() {
@@ -15,12 +18,12 @@ function Navigation() {
     {auth.initializationError ? <AuthButton title="Try again" onPress={auth.retryInitialization} /> : <ActivityIndicator color={Brand.azure} />}
   </AuthShell>;
   const signedIn = canEnterApp(auth.user, auth.recovering);
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Brand.background } }}>
+  return <Stack key={auth.user?.id ?? 'guest'} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Brand.background } }}>
     <Stack.Protected guard={!signedIn && !auth.recovering}>
       <Stack.Screen name="login" /><Stack.Screen name="signup" /><Stack.Screen name="check-email" /><Stack.Screen name="forgot-password" />
     </Stack.Protected>
     <Stack.Protected guard={signedIn}>
-      <Stack.Screen name="index" /><Stack.Screen name="profile/[userId]" /><Stack.Screen name="drive/new" />
+      <Stack.Screen name="index" /><Stack.Screen name="profile/[userId]" /><Stack.Screen name="drive/new" /><Stack.Screen name="people" /><Stack.Screen name="connections" />
       <Stack.Screen name="car/search" /><Stack.Screen name="car/suggest" /><Stack.Screen name="car/[carId]" />
     </Stack.Protected>
     <Stack.Protected guard={auth.recovering && Boolean(auth.session)}><Stack.Screen name="reset-password" /></Stack.Protected>

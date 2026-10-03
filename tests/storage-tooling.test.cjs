@@ -12,6 +12,8 @@ test('Storage tools require an explicit matching Cloud target and a public key',
   const jwt = `abc.${Buffer.from(JSON.stringify({ role: 'service_role' })).toString('base64url')}.xyz`;
   assert.throws(() => configuration({ ...env, SUPABASE_TEST_PUBLIC_KEY: jwt }, ['--project-ref', ref]));
   assert.equal(configuration(env, ['--project-ref', ref]).ref, ref);
+  const prod = 'djuwqfggiavtxvashoil';
+  assert.throws(() => configuration({ ...env, SUPABASE_TEST_URL: `https://${prod}.supabase.co` }, ['--project-ref', prod]), /forbidden/);
 });
 test('Network/server failures and empty successful responses do not count as authorization rejection', () => {
   for (const result of [{ error: null }, { error: { statusCode: 500 } }, { error: { message: 'fetch failed' } }]) {

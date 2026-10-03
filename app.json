@@ -28,8 +28,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Choose a photo to attach to your public drive review.",
-          "cameraPermission": "Take a photo to attach to your public drive review.",
+          "photosPermission": "Choose a photo for your drive journal. Your journal visibility controls who can see it.",
+          "cameraPermission": "Take a photo for your drive journal. Your journal visibility controls who can see it.",
           "microphonePermission": false
         }
       ],

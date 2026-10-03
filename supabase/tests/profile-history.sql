@@ -15,7 +15,8 @@ from history_ids cross join generate_series(1,35) n;
 insert into public.drives(id,user_id,car_id,date_driven,created_at,handling,power,sound,comfort,looks,fuel_economy,ownership_status)
 select '20000000-0000-0000-0000-000000000001',a,c2,'2025-01-01','2025-01-01T12:00:00Z',1,1,1,1,1,1,'rented' from history_ids;
 
-set local role anon;
+select set_config('request.jwt.claim.sub', a::text, true) from history_ids;
+set local role authenticated;
 do $$ declare s record; first_page uuid[]; next_page uuid[]; last_page uuid[]; begin
  select * into s from public.profile_drive_stats((select a from history_ids));
  if s.cars_driven <> 2 or s.total_drives <> 36 or s.average_rpm <> 4584 then raise exception 'Full-history statistics/rounding incorrect: %',row_to_json(s); end if;
@@ -51,7 +52,7 @@ select 'PASS: public stats, full totals, empty account, repeated drives, roundin
 -- A real zero-rated drive differs from an account without drives.
 insert into public.drives(user_id,car_id,date_driven,handling,power,sound,comfort,looks,fuel_economy,ownership_status)
 select b,c1,'2026-09-16',0,0,0,0,0,0,'other' from history_ids;
-set local role anon;
+set local role authenticated;
 do $$ declare s record; begin
  select * into s from public.profile_drive_stats((select b from history_ids));
  if s.average_rpm is distinct from 0 or s.cars_driven <> 1 or s.total_drives <> 1 then

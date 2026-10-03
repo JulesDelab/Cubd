@@ -2,8 +2,9 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { AppNavigation } from "../../components/app-navigation";
 import { Brand } from "../../constants/brand";
-import { MaxContentWidth, Spacing } from "../../constants/theme";
+import { JournalLayout, Spacing } from "../../constants/theme";
 import { blurBeforeNavigation, useScreenFocus } from "../../hooks/use-screen-focus";
 import { carDetails, carTitle, searchRegisteredCars } from "../../lib/catalog";
 import type { Car } from "../../types/car";
@@ -39,11 +40,11 @@ export default function CarSearchPage() {
   const suggest = () => { Keyboard.dismiss(); blurBeforeNavigation(); router.push("/car/suggest"); };
   return <SafeAreaView {...screenFocus} style={styles.screen}>
     <View style={styles.content}>
-      <Pressable onPress={back} accessibilityRole="button" style={styles.back}><Text style={styles.link}>‹ Back to garage</Text></Pressable>
+      <Pressable onPress={back} accessibilityRole="button" style={styles.back}><Text style={styles.link}>‹ Back</Text></Pressable>
       <Text style={styles.eyebrow}>THE CAR CATALOG</Text>
       <Text accessibilityRole="header" style={styles.title}>Find a car.</Text>
       <Text style={styles.note}>Search the exact model, generation, year and trim to see its public drives.</Text>
-      <TextInput autoFocus accessibilityLabel="Search cars" value={search} onChangeText={setSearch}
+      <TextInput accessibilityLabel="Search cars" value={search} onChangeText={setSearch}
         placeholder="Manufacturer, model, year or trim" placeholderTextColor={Brand.muted}
         autoCorrect={false} returnKeyType="search" style={styles.input} />
       {searching && <View style={styles.feedback}><ActivityIndicator color={Brand.azure} /><Text style={styles.note}>Searching catalog…</Text></View>}
@@ -60,12 +61,13 @@ export default function CarSearchPage() {
           <Text style={styles.chevron}>›</Text>
         </Pressable>} />
     </View>
+    <AppNavigation active="cars" />
   </SafeAreaView>;
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Brand.background },
-  content: { flex: 1, width: "100%", maxWidth: MaxContentWidth, alignSelf: "center", padding: Spacing.three },
+  content: { flex: 1, width: "100%", maxWidth: JournalLayout.contentWidth, alignSelf: "center", padding: Spacing.three },
   back: { minHeight: 48, justifyContent: "center" }, link: { color: Brand.azure, fontSize: 16, fontWeight: "700" },
   eyebrow: { color: Brand.muted, fontSize: 11, fontWeight: "800", letterSpacing: 2, marginTop: Spacing.four },
   title: { color: Brand.cream, fontSize: 34, fontWeight: "900", marginTop: Spacing.two },

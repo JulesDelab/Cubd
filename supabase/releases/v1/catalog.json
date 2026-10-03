@@ -1,0 +1,54 @@
+{
+  "manufacturers": [
+    {
+      "id": "1d60e75f-ad6b-40b5-98c8-b003f2d26fe3",
+      "name": "Toyota",
+      "slug": "toyota",
+      "created_at": "2026-09-28T19:40:44.722+00:00"
+    },
+    {
+      "id": "7ce0c61d-0c32-4172-9541-77a5e40d4b43",
+      "name": "BMW",
+      "slug": "bmw",
+      "created_at": "2026-09-20T16:17:34.27198+00:00"
+    },
+    {
+      "id": "a38940f9-d850-4bf2-aa56-999684b82ea9",
+      "name": "Mazda",
+      "slug": "mazda",
+      "created_at": "2026-09-20T16:17:34.27198+00:00"
+    }
+  ],
+  "cars": [
+    {
+      "id": "b482fa13-d310-4d63-8701-c1c0ef845802",
+      "manufacturer_id": "7ce0c61d-0c32-4172-9541-77a5e40d4b43",
+      "model": "M3",
+      "year": 2024,
+      "trim": "Competition",
+      "generation": "G80",
+      "created_at": "2026-09-20T16:17:34.27198+00:00",
+      "updated_at": "2026-09-20T16:17:34.27198+00:00"
+    },
+    {
+      "id": "f19cbb59-ce92-46bf-8874-ea94519a2822",
+      "manufacturer_id": "1d60e75f-ad6b-40b5-98c8-b003f2d26fe3",
+      "model": "GR86",
+      "year": 2024,
+      "trim": "Premium",
+      "generation": "ZN8",
+      "created_at": "2026-09-28T19:40:44.722+00:00",
+      "updated_at": "2026-09-28T19:40:44.722+00:00"
+    },
+    {
+      "id": "f66488af-a999-4d13-be5a-42b4792b6e7b",
+      "manufacturer_id": "a38940f9-d850-4bf2-aa56-999684b82ea9",
+      "model": "MX-5 Miata",
+      "year": 2024,
+      "trim": "Club",
+      "generation": "ND",
+      "created_at": "2026-09-20T16:17:34.27198+00:00",
+      "updated_at": "2026-09-20T16:17:34.27198+00:00"
+    }
+  ]
+}

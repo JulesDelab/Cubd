@@ -5,14 +5,17 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Brand } from "../../constants/brand";
-import { MaxContentWidth, Spacing } from "../../constants/theme";
+import { JournalLayout, Spacing } from "../../constants/theme";
+import { RpmCard } from "../../components/rpm-card";
 import { useAuth } from "../../hooks/use-auth";
+import { useProfile } from '../../hooks/use-profile';
 import { blurBeforeNavigation, useScreenFocus } from "../../hooks/use-screen-focus";
 import { carDetails, carTitle, searchRegisteredCars } from "../../lib/catalog";
 import { loadCar } from "../../lib/car-page";
 import { squareDrivePhoto, type DrivePhoto } from "../../lib/drive-image";
 import { saveDrive } from "../../lib/drive-write";
-import { calculateRPM, MAX_RPM, REDLINE_RPM } from "../../lib/rpm";
+import { calculateRPM } from "../../lib/rpm";
+import { nextDriveStep, type DriveStep } from "../../lib/drive-flow";
 import { formatDate } from "../../lib/utils";
 import { OWNERSHIP_STATUSES, type OwnershipStatus } from "../../types/drive";
 import { RATING_CATEGORIES, hasCompleteRatings, type RatingCategory, type Ratings } from "../../types/rating";
@@ -33,6 +36,7 @@ export default function NewDrivePage() {
   const { carId } = useLocalSearchParams<{ carId?: string }>();
   const screenFocus = useScreenFocus();
   const { user } = useAuth();
+  const own = useProfile(user?.id ?? '');
   const [search, setSearch] = useState("");
   const [results, setResults] = useState<Car[]>([]);
   const [searching, setSearching] = useState(false);
@@ -53,7 +57,17 @@ export default function NewDrivePage() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const mounted = useRef(false);
+  const activeUser = useRef(user?.id);
+  activeUser.current = user?.id;
   const [driveId] = useState(() => Crypto.randomUUID());
+  const [step, setStep] = useState<DriveStep>("car");
+  const [stepError, setStepError] = useState<string | null>(null);
+  const scroll = useRef<ScrollView>(null);
+
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+
+  useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [step]);
 
   useEffect(() => {
     if (!carId || car || ignoreRouteCar) return;
@@ -89,8 +103,16 @@ export default function NewDrivePage() {
 
   const rpm = hasCompleteRatings(ratings) ? calculateRPM(ratings) : null;
   const back = () => {
+    if (savingRef.current) return;
+    if (step !== "car") { setStep(step === "story" ? "ratings" : "car"); setStepError(null); return; }
     blurBeforeNavigation();
     if (router.canGoBack()) router.back(); else router.replace("/");
+  };
+  const continueDrive = () => {
+    try {
+      setStep(nextDriveStep(step, { carId: car?.id ?? null, dateDriven, hasUsage: status !== null, ratings }));
+      setStepError(null);
+    } catch (error) { setStepError(error instanceof Error ? error.message : "Check your drive details."); }
   };
   const suggestCar = () => { blurBeforeNavigation(); router.push("/car/suggest"); };
   const selectPhoto = async (source: "camera" | "library") => {
@@ -127,27 +149,30 @@ export default function NewDrivePage() {
     if (!status) { setSaveError("Choose how you used the car."); return; }
     savingRef.current = true;
     setSaving(true);
+    const ownerId = user.id;
+    const stillOwnScreen = () => mounted.current && activeUser.current === ownerId;
     try {
-      await saveDrive({ driveId, userId: user.id, carId: car.id, dateDriven, ratings, ownershipStatus: status, review, photo });
+      await saveDrive({ driveId, userId: ownerId, carId: car.id, dateDriven, ratings, ownershipStatus: status, review, photo });
+      if (!stillOwnScreen()) return;
       blurBeforeNavigation();
-      if (carId) router.replace({ pathname: "/car/[carId]", params: { carId: car.id } });
-      else router.replace({ pathname: "/profile/[userId]", params: { userId: user.id } });
+      router.replace({ pathname: "/profile/[userId]", params: { userId: ownerId, savedDrive: driveId } });
     } catch {
-      setSaveError("Drive could not be saved. Check your connection and try again. Your entries are still here.");
-    } finally { savingRef.current = false; setSaving(false); }
+      if (stillOwnScreen()) setSaveError("Drive could not be saved. Check your connection and try again. Your entries are still here.");
+    } finally { savingRef.current = false; if (stillOwnScreen()) setSaving(false); }
   };
 
   return <SafeAreaView {...screenFocus} style={styles.screen}>
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-        <Pressable accessibilityRole="button" onPress={back} style={styles.back}><Text style={styles.backText}>‹  Back to garage</Text></Pressable>
+      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        <Pressable accessibilityRole="button" disabled={saving} onPress={back} style={styles.back}><Text style={styles.backText}>‹ Back</Text></Pressable>
         <View style={styles.header}><Text style={styles.eyebrow}>THE DRIVER'S JOURNAL  /  NEW ENTRY</Text>
           <Text accessibilityRole="header" style={styles.title}>Log a drive.</Text>
           <Text style={styles.intro}>Pick the exact car. Rate how it felt. Keep the story.</Text></View>
-        <View style={styles.stripes}><View style={[styles.stripe, { backgroundColor: Brand.navy }]} /><View style={[styles.stripe, { backgroundColor: Brand.azure }]} /><View style={[styles.stripe, { backgroundColor: Brand.red }]} /></View>
+        <Text accessibilityLiveRegion="polite" style={styles.progress}>{step === "car" ? "1 / 3 · Choose the car" : step === "ratings" ? "2 / 3 · Rate the feeling" : "3 / 3 · Tell the story"}</Text>
 
+        {step === "car" && <>
         <View style={styles.card}>
-          <SectionHeader number="01" title="The car" detail="Choose an official catalog entry" />
+          <SectionHeader title="The car" detail="Choose an official catalog entry" />
           {carLookupBusy && <View style={styles.feedback}><ActivityIndicator color={Brand.azure} /><Text style={styles.muted}>Loading selected car…</Text></View>}
           {carLookupError && <View style={styles.feedback}><Text accessibilityRole="alert" style={styles.error}>Selected car unavailable. Search for a car or retry.</Text>
             <Pressable accessibilityRole="button" onPress={() => setCarLookupAttempt(value => value + 1)}><Text style={styles.link}>Retry</Text></Pressable></View>}
@@ -170,7 +195,7 @@ export default function NewDrivePage() {
         </View>
 
         <View style={styles.card}>
-          <SectionHeader number="02" title="The drive" detail="When and how you used it" />
+          <SectionHeader title="The drive" detail="When and how you used it" />
           <Text style={styles.label}>Date driven</Text>
           <TextInput accessibilityLabel="Date driven, year month day" value={dateDriven} onChangeText={setDateDriven} maxLength={10}
             placeholder="YYYY-MM-DD" placeholderTextColor={Brand.muted} style={styles.input} keyboardType="numbers-and-punctuation" />
@@ -179,24 +204,26 @@ export default function NewDrivePage() {
             onPress={() => setStatus(value)} style={[styles.chip, status === value && styles.chipSelected]}><Text style={[styles.chipText, status === value && styles.chipTextSelected]}>{STATUS_LABELS[value]}</Text></Pressable>)}</View>
         </View>
 
+        </>}
+        {step === "ratings" && <>
         <View style={styles.card}>
-          <SectionHeader number="03" title="The feeling" detail="Six equal ratings · 0 to 10" />
-          <View style={styles.rpmCard}><View style={styles.rpmOuter}><View style={styles.rpmMiddle}><View style={styles.rpmFace}>
-            <Text accessibilityLiveRegion="polite" style={[styles.rpmNumber, rpm !== null && rpm >= REDLINE_RPM && styles.redline]}>{rpm === null ? "—" : rpm.toLocaleString()}</Text>
-            <Text style={styles.rpmUnit}>RPM</Text></View></View></View>
-            <Text style={styles.rpmHelp}>{rpm === null ? "Rate all six to see your RPM." : `${Math.round(rpm / MAX_RPM * 100)}% of the 10,000 RPM scale`}</Text>
-            <Text style={styles.hint}>RPM summarizes your six ratings. Redline starts at 9,000.</Text></View>
+          <SectionHeader title="The feeling" detail="Six equal ratings · 0 to 10" />
+          <RpmCard label="YOUR EXPERIENCE" rpm={rpm} />
+          <Text style={styles.hint}>RPM summarizes your six ratings. Redline starts at 9,000.</Text>
           {RATING_CATEGORIES.map(category => <View key={category} style={styles.ratingRow}><View style={styles.ratingInfo}>
             <Text style={styles.ratingName}>{LABELS[category]}</Text><Text style={styles.ratingHint}>0–10</Text></View>
             <View style={styles.stepper}><Pressable accessibilityRole="button" accessibilityLabel={`Decrease ${LABELS[category]} rating`} onPress={() => updateRating(category, -1)} style={styles.stepButton}><Text style={styles.stepText}>−</Text></Pressable>
               <Text accessibilityLabel={`${LABELS[category]}: ${ratings[category] ?? "not rated"}`} style={styles.ratingValue}>{ratings[category] ?? "—"}</Text>
               <Pressable accessibilityRole="button" accessibilityLabel={`Increase ${LABELS[category]} rating`} onPress={() => updateRating(category, 1)} style={styles.stepButton}><Text style={styles.stepText}>+</Text></Pressable></View></View>)}
         </View>
-
+        </>}
+        {step === "story" && <>
+        {car && <View style={styles.preview}><Text style={styles.carTitle}>{carTitle(car)}</Text><Text style={styles.carDetail}>{carDetails(car)}</Text>
+          <Text style={styles.muted}>Driven {formatDate(dateDriven)} · {status ? STATUS_LABELS[status] : ""} · {rpm?.toLocaleString()} RPM</Text></View>}
         <View style={styles.card}>
-          <SectionHeader number="04" title="The story" detail="Both are optional" />
+          <SectionHeader title="The story" detail="Review and photo are optional" />
           <Text style={styles.label}>Review</Text>
-          <TextInput accessibilityLabel="Written review" value={review} onChangeText={setReview} multiline placeholder="What stood out about this car?"
+          <TextInput accessibilityLabel="Written review" editable={!saving} value={review} onChangeText={setReview} multiline placeholder="What stood out about this car?"
             placeholderTextColor={Brand.muted} style={[styles.input, styles.review]} textAlignVertical="top" />
           <Text style={styles.label}>One square photo</Text>
           {photo && <Image source={{ uri: photo.uri }} accessibilityLabel="Selected drive photo" style={styles.photo} />}
@@ -205,50 +232,48 @@ export default function NewDrivePage() {
             {photo && <Pressable accessibilityRole="button" disabled={saving} onPress={() => setPhoto(null)} style={styles.photoButton}><Text style={styles.photoButtonText}>Remove</Text></Pressable>}</View>
           {photoBusy && <Text style={styles.muted}>Preparing photo…</Text>}
           {photoError && <Text accessibilityRole="alert" style={styles.error}>{photoError}</Text>}
-          <Text style={styles.hint}>JPEG · square crop · up to 5 MB · public once saved</Text>
+          <Text style={styles.hint}>One square photo. Your story and photo are optional. {own.profile ? own.profile.journalVisibility === 'family_only' ? 'Shared only with accepted Family.' : 'Shared in your public journal.' : 'Uses your Journal visibility setting.'}</Text>
         </View>
 
         {saveError && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.saveError}>{saveError}</Text>}
         <Pressable accessibilityRole="button" accessibilityState={{ disabled: saving || photoBusy, busy: saving }} disabled={saving || photoBusy}
           onPress={() => void submit()} style={[styles.saveButton, (saving || photoBusy) && styles.disabled]}>
           {saving && <ActivityIndicator color={Brand.navyDeep} />}<Text style={styles.saveText}>{saving ? "Saving drive…" : "Save drive  →"}</Text></Pressable>
-        <Text style={styles.footer}>Your drive will appear on this car’s public page and your profile after it is saved.</Text>
+        <Text style={styles.footer}>Saved to your complete journal and shared according to your journal visibility.</Text>
+        </>}
+        {stepError && <Text accessibilityRole="alert" style={styles.saveError}>{stepError}</Text>}
+        {step !== "story" && <Pressable accessibilityRole="button" onPress={continueDrive} style={styles.saveButton}>
+          <Text style={styles.saveText}>{step === "car" ? "Rate this drive →" : "Add your story →"}</Text></Pressable>}
       </ScrollView>
     </KeyboardAvoidingView>
   </SafeAreaView>;
 }
 
-function SectionHeader({ number, title, detail }: { number: string; title: string; detail: string }) {
-  return <View style={styles.sectionHeader}><Text style={styles.sectionNumber}>{number}</Text><View><Text accessibilityRole="header" style={styles.sectionTitle}>{title}</Text><Text style={styles.sectionDetail}>{detail}</Text></View></View>;
+function SectionHeader({ title, detail }: { title: string; detail: string }) {
+  return <View style={styles.sectionHeader}><View><Text accessibilityRole="header" style={styles.sectionTitle}>{title}</Text><Text style={styles.sectionDetail}>{detail}</Text></View></View>;
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 }, screen: { flex: 1, backgroundColor: Brand.background },
-  content: { paddingHorizontal: Spacing.three, paddingTop: Spacing.two, paddingBottom: Spacing.six, width: "100%", maxWidth: MaxContentWidth, alignSelf: "center", gap: Spacing.three },
+  content: { paddingHorizontal: Spacing.three, paddingTop: Spacing.two, paddingBottom: Spacing.six, width: "100%", maxWidth: JournalLayout.contentWidth, alignSelf: "center", gap: Spacing.three },
   back: { minHeight: 48, justifyContent: "center" }, backText: { color: Brand.azure, fontSize: 16, fontWeight: "700" },
   header: { paddingTop: Spacing.one, gap: Spacing.two }, eyebrow: { color: Brand.muted, fontSize: 11, fontWeight: "800", letterSpacing: 2 },
   title: { color: Brand.cream, fontSize: 36, fontWeight: "900" }, intro: { color: Brand.muted, fontSize: 15, lineHeight: 22 },
-  stripes: { height: 5, flexDirection: "row", borderRadius: 4, overflow: "hidden" }, stripe: { flex: 1 },
-  card: { backgroundColor: Brand.panel, borderColor: Brand.border, borderWidth: 1, borderRadius: 20, padding: Spacing.three, gap: Spacing.two },
+  progress: { color: Brand.azure, fontSize: 13, fontWeight: "600", paddingVertical: Spacing.three, borderBottomWidth: 1, borderBottomColor: Brand.border },
+  preview: { paddingVertical: Spacing.three, gap: Spacing.two, borderBottomWidth: 1, borderBottomColor: Brand.border },
+  card: { paddingVertical: Spacing.three, gap: Spacing.two },
   sectionHeader: { flexDirection: "row", alignItems: "center", gap: Spacing.three, marginBottom: Spacing.two },
-  sectionNumber: { color: Brand.azure, fontSize: 18, fontWeight: "900", fontStyle: "italic" },
   sectionTitle: { color: Brand.cream, fontSize: 22, fontWeight: "800" }, sectionDetail: { color: Brand.muted, fontSize: 12, marginTop: 2 },
   input: { borderWidth: 1, borderColor: Brand.border, borderRadius: 10, backgroundColor: Brand.background, color: Brand.cream, fontSize: 16, minHeight: 52, paddingHorizontal: 14, paddingVertical: 12 },
   feedback: { flexDirection: "row", gap: Spacing.two, alignItems: "center", flexWrap: "wrap" }, muted: { color: Brand.muted, fontSize: 13, lineHeight: 20 },
   error: { color: "#FFB4C0", fontSize: 13, lineHeight: 20 }, link: { color: Brand.azure, fontWeight: "700", fontSize: 14 },
-  selectedCar: { borderColor: Brand.azure, borderWidth: 1, borderRadius: 12, padding: Spacing.three, flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: Spacing.two },
+  selectedCar: { paddingVertical: Spacing.three, flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: Spacing.two },
   carTitle: { color: Brand.cream, fontSize: 16, fontWeight: "800" }, carDetail: { color: Brand.muted, fontSize: 13, marginTop: 3 },
   smallButton: { minHeight: 44, paddingHorizontal: Spacing.two, justifyContent: "center" }, smallButtonText: { color: Brand.azure, fontSize: 14, fontWeight: "700" },
   result: { minHeight: 58, paddingVertical: Spacing.two, borderBottomWidth: 1, borderBottomColor: Brand.border, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, chevron: { color: Brand.azure, fontSize: 28 },
   hint: { color: Brand.muted, fontSize: 12, lineHeight: 18 }, label: { color: Brand.cream, fontSize: 14, fontWeight: "700", marginTop: Spacing.two },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two }, chip: { minHeight: 44, paddingHorizontal: Spacing.three, borderRadius: 22, borderWidth: 1, borderColor: Brand.border, justifyContent: "center" },
   chipSelected: { borderColor: Brand.azure, backgroundColor: Brand.navy }, chipText: { color: Brand.muted, fontSize: 14, fontWeight: "700" }, chipTextSelected: { color: Brand.cream },
-  rpmCard: { backgroundColor: Brand.background, borderRadius: 18, alignItems: "center", padding: Spacing.three, gap: Spacing.two },
-  rpmOuter: { width: 164, height: 164, borderRadius: 82, backgroundColor: Brand.navy, alignItems: "center", justifyContent: "center" },
-  rpmMiddle: { width: 150, height: 150, borderRadius: 75, backgroundColor: Brand.red, alignItems: "center", justifyContent: "center" },
-  rpmFace: { width: 140, height: 140, borderRadius: 70, backgroundColor: Brand.panel, borderWidth: 4, borderColor: Brand.azure, alignItems: "center", justifyContent: "center" },
-  rpmNumber: { color: Brand.cream, fontSize: 30, fontWeight: "900", fontVariant: ["tabular-nums"] }, redline: { color: "#FFB4C0" }, rpmUnit: { color: Brand.azure, fontSize: 12, fontWeight: "800", letterSpacing: 2 },
-  rpmHelp: { color: Brand.cream, fontSize: 15, fontWeight: "700", textAlign: "center" },
   ratingRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: Spacing.two, paddingVertical: Spacing.two, borderBottomWidth: 1, borderBottomColor: Brand.border },
   ratingInfo: { flex: 1 }, ratingName: { color: Brand.cream, fontSize: 16, fontWeight: "700" }, ratingHint: { color: Brand.muted, fontSize: 12 },
   stepper: { flexDirection: "row", alignItems: "center", gap: Spacing.one }, stepButton: { width: 44, height: 44, borderRadius: 10, backgroundColor: Brand.navy, alignItems: "center", justifyContent: "center" },
